@@ -46,7 +46,7 @@ public final class NeonRushGame extends ApplicationAdapter {
  private Model box(float w,float h,float d,Color c){
   Model m=new ModelBuilder().createBox(w,h,d,new Material(ColorAttribute.createDiffuse(c)),VertexAttributes.Usage.Position|VertexAttributes.Usage.Normal);models.add(m);return m;
  }
- private void add(Model m,float x,float y,float z,float sx,float sy,float sz){ModelInstance i=new ModelInstance(m);i.transform.setToTranslation(x,y,z).scale(sx,sy,sz);city.add(i);}
+ private ModelInstance add(Model m,float x,float y,float z,float sx,float sy,float sz){ModelInstance i=new ModelInstance(m);i.transform.setToTranslation(x,y,z).scale(sx,sy,sz);city.add(i);return i;}
  private void buildCity(){
   add(box(290,.25f,290,new Color(.105f,.13f,.16f,1)),0,-.14f,0,1,1,1);
   Model rh=box(290,.08f,11,new Color(.055f,.065f,.08f,1)),rv=box(11,.09f,290,new Color(.055f,.065f,.08f,1));
@@ -73,7 +73,7 @@ public final class NeonRushGame extends ApplicationAdapter {
  private void toggleCar(){
   Vector3 p=carBody.transform.getTranslation(new Vector3());
   if(driving){driving=false;player.set(p.x+2.2f,0,p.z);speed=0;}
-  else if(player.dst(p.x,0,p.z)<6){driving=true;heading=yaw;}
+  else if(player.dst(p.x,0,p.z)<6){driving=true;player.set(p.x,0,p.z);heading=yaw;speed=0;}
  }
  @Override public void render(){
   float dt=Math.min(Gdx.graphics.getDeltaTime(),1f/20f);update(dt);ScreenUtils.clear(.035f,.055f,.085f,1);Gdx.gl.glEnable(GL20.GL_DEPTH_TEST);
@@ -87,7 +87,7 @@ public final class NeonRushGame extends ApplicationAdapter {
   if(Gdx.input.isKeyPressed(Input.Keys.A)||Gdx.input.isKeyPressed(Input.Keys.LEFT))s--;
   if(Gdx.input.isKeyPressed(Input.Keys.D)||Gdx.input.isKeyPressed(Input.Keys.RIGHT))s++;
   if(Gdx.input.isKeyPressed(Input.Keys.Q))yaw+=dt*1.8f;if(Gdx.input.isKeyPressed(Input.Keys.R))yaw-=dt*1.8f;
-  if(driving){if(Math.abs(f)>.01f)speed=MathUtils.clamp(speed+f*dt*22,-10,23);else speed*=Math.max(0,1-dt*1.8f);heading-=s*dt*(1.4f+Math.abs(speed)*.035f);player.x+=MathUtils.sin(heading)*speed*dt;player.z+=MathUtils.cos(heading)*speed*dt;carBody.transform.setToTranslation(player.x,.65f,player.z).rotate(Vector3.Y,heading*MathUtils.radiansToDegrees);carRoof.transform.setToTranslation(player.x,1.25f,player.z).rotate(Vector3.Y,heading*MathUtils.radiansToDegrees);}
+  if(driving){if(Math.abs(f)>.01f)speed=MathUtils.clamp(speed+f*dt*22,-10,23);else speed*=Math.max(0,1-dt*1.8f);heading-=s*dt*(1.4f+Math.abs(speed)*.035f);yaw=heading;player.x+=MathUtils.sin(heading)*speed*dt;player.z+=MathUtils.cos(heading)*speed*dt;carBody.transform.setToTranslation(player.x,.65f,player.z).rotate(Vector3.Y,heading*MathUtils.radiansToDegrees);carRoof.transform.setToTranslation(player.x,1.25f,player.z).rotate(Vector3.Y,heading*MathUtils.radiansToDegrees);}
   else{player.x+=(MathUtils.sin(yaw)*f+MathUtils.cos(yaw)*s)*9*dt;player.z+=(MathUtils.cos(yaw)*f-MathUtils.sin(yaw)*s)*9*dt;body.transform.setToTranslation(player.x,.95f,player.z).rotate(Vector3.Y,yaw*MathUtils.radiansToDegrees);head.transform.setToTranslation(player.x,2.02f,player.z);}
   for(Car c:traffic){c.x+=MathUtils.cos(c.angle*MathUtils.degreesToRadians)*c.speed*dt;if(c.x>145)c.x=-145;if(c.x< -145)c.x=145;c.body.transform.setToTranslation(c.x,.58f,c.z).rotate(Vector3.Y,c.angle);c.roof.transform.setToTranslation(c.x,1.12f,c.z).rotate(Vector3.Y,c.angle);}
   updateCamera();
