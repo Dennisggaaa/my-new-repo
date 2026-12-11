@@ -1,39 +1,67 @@
 plugins { id 'com.android.application' }
-configurations { natives }
 
 android {
- namespace 'com.neonrush.android'
- compileSdk 36
- defaultConfig { applicationId 'com.neonrush.android'; minSdk 23; targetSdk 35; versionCode 1; versionName '0.1.0' }
- compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
- sourceSets { main { jniLibs.srcDir("$buildDir/generated/jniLibs") } }
-}
-dependencies {
- implementation project(':core')
- implementation 'com.badlogicgames.gdx:gdx-backend-android:1.14.2'
- natives 'com.badlogicgames.gdx:gdx-platform:1.14.2:natives-armeabi-v7a'
- natives 'com.badlogicgames.gdx:gdx-platform:1.14.2:natives-arm64-v8a'
- natives 'com.badlogicgames.gdx:gdx-platform:1.14.2:natives-x86'
- natives 'com.badlogicgames.gdx:gdx-platform:1.14.2:natives-x86_64'
-}
+    namespace 'com.neonrush.android'
+    compileSdk 36
 
-tasks.register('copyAndroidNatives') {
-    doLast {
-        configurations.natives.files.each { nativeJar ->
-            def abi = ['armeabi-v7a', 'arm64-v8a', 'x86_64', 'x86']
-                .find { nativeJar.name.contains("natives-${it}") }
-            if (abi == null) {
-                throw new GradleException("Unknown libGDX native classifier: ${nativeJar.name}")
-            }
-            copy {
-                from zipTree(nativeJar)
-                include '*.so'
-                into file("$buildDir/generated/jniLibs/${abi}")
-            }
+    defaultConfig {
+        applicationId 'com.neonrush.android'
+        minSdk 26
+        targetSdk 35
+        versionCode 2
+        versionName '1.0.0'
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    sourceSets {
+        main {
+            assets.srcDir("$buildDir/generated/assets")
         }
     }
 }
 
+def originalGameParts = fileTree("$projectDir/game-source") {
+    include 'part-*.txt'
+}
+
+tasks.register('assembleOriginalGame') {
+    inputs.files(originalGameParts)
+    outputs.file("$buildDir/generated/assets/index.html")
+
+    doLast {
+        def expectedParts = (1..9).collect { String.format('part-%03d.txt', it) }
+        def parts = originalGameParts.files.sort { it.name }
+        def actualParts = parts.collect { it.name }
+        if (actualParts != expectedParts) {
+            throw new GradleException("Original game source is incomplete: " + expectedParts + ", got " + actualParts)
+        }
+
+        def output = file("$buildDir/generated/assets/index.html")
+        output.parentFile.mkdirs()
+        output.withOutputStream { stream ->
+            parts.each { part ->
+                part.withInputStream { input -> input.transferTo(stream) }
+            }
+        }
+
+        if (output.length() < 8900000L) {
+            throw new GradleException("Original game HTML is unexpectedly small: " + output.length() + " bytes")
+        }
+
+        def html = output.getText('UTF-8')
+        ['id="m3intro"', '<canvas id="gl">', 'function bindMenus()', 'M3_INTRO_VIDEO', 'NEON RUSH'].each { marker ->
+            if (!html.contains(marker)) {
+                throw new GradleException("Original game is missing required feature marker: " + marker)
+            }
+        }
+        logger.lifecycle("Assembled original NEON RUSH game: " + output.length() + " bytes")
+    }
+}
+
 tasks.named('preBuild').configure {
-    dependsOn tasks.named('copyAndroidNatives')
+    dependsOn tasks.named('assembleOriginalGame')
 }
