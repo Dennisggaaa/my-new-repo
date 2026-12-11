@@ -26,6 +26,8 @@ jobs:
               "classes.dex",
               "lib/arm64-v8a/libgdx.so",
               "lib/armeabi-v7a/libgdx.so",
+              "lib/x86/libgdx.so",
+              "lib/x86_64/libgdx.so",
           ]
           with zipfile.ZipFile(apk) as archive:
               entries = set(archive.namelist())
