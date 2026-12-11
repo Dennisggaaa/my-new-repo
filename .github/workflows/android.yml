@@ -18,7 +18,7 @@ jobs:
         run: gradle --no-daemon :android:assembleDebug
       - name: Verify APK
         run: test -s android/build/outputs/apk/debug/android-debug.apk
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: neon-rush-debug-apk
           path: android/build/outputs/apk/debug/android-debug.apk
