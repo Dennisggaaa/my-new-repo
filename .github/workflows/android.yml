@@ -16,8 +16,24 @@ jobs:
         with: { gradle-version: '8.14.8' }
       - name: Build debug APK
         run: gradle --no-daemon :android:assembleDebug
-      - name: Verify APK
-        run: test -s android/build/outputs/apk/debug/android-debug.apk
+      - name: Verify APK and native libraries
+        run: |
+          python3 - <<'PY'
+          import zipfile
+          apk = "android/build/outputs/apk/debug/android-debug.apk"
+          required = [
+              "AndroidManifest.xml",
+              "classes.dex",
+              "lib/arm64-v8a/libgdx.so",
+              "lib/armeabi-v7a/libgdx.so",
+          ]
+          with zipfile.ZipFile(apk) as archive:
+              entries = set(archive.namelist())
+              missing = [entry for entry in required if entry not in entries]
+              if missing:
+                  raise SystemExit("APK is missing required entries: " + ", ".join(missing))
+              print("APK verified; required native libraries are packaged.")
+          PY
       - uses: actions/upload-artifact@v7
         with:
           name: neon-rush-debug-apk
