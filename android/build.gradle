@@ -1,15 +1,39 @@
 plugins { id 'com.android.application' }
+configurations { natives }
+
 android {
  namespace 'com.neonrush.android'
  compileSdk 36
  defaultConfig { applicationId 'com.neonrush.android'; minSdk 23; targetSdk 35; versionCode 1; versionName '0.1.0' }
  compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+ sourceSets { main { jniLibs.srcDir("$buildDir/generated/jniLibs") } }
 }
 dependencies {
  implementation project(':core')
  implementation 'com.badlogicgames.gdx:gdx-backend-android:1.14.2'
- implementation 'com.badlogicgames.gdx:gdx-platform:1.14.2:natives-armeabi-v7a'
- implementation 'com.badlogicgames.gdx:gdx-platform:1.14.2:natives-arm64-v8a'
- implementation 'com.badlogicgames.gdx:gdx-platform:1.14.2:natives-x86'
- implementation 'com.badlogicgames.gdx:gdx-platform:1.14.2:natives-x86_64'
+ natives 'com.badlogicgames.gdx:gdx-platform:1.14.2:natives-armeabi-v7a'
+ natives 'com.badlogicgames.gdx:gdx-platform:1.14.2:natives-arm64-v8a'
+ natives 'com.badlogicgames.gdx:gdx-platform:1.14.2:natives-x86'
+ natives 'com.badlogicgames.gdx:gdx-platform:1.14.2:natives-x86_64'
+}
+
+tasks.register('copyAndroidNatives') {
+    doLast {
+        configurations.natives.files.each { nativeJar ->
+            def abi = ['armeabi-v7a', 'arm64-v8a', 'x86', 'x86_64']
+                .find { nativeJar.name.contains("natives-${it}") }
+            if (abi == null) {
+                throw new GradleException("Unknown libGDX native classifier: ${nativeJar.name}")
+            }
+            copy {
+                from zipTree(nativeJar)
+                include '*.so'
+                into file("$buildDir/generated/jniLibs/${abi}")
+            }
+        }
+    }
+}
+
+tasks.named('preBuild').configure {
+    dependsOn tasks.named('copyAndroidNatives')
 }
