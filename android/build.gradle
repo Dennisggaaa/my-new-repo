@@ -20,7 +20,7 @@ dependencies {
 tasks.register('copyAndroidNatives') {
     doLast {
         configurations.natives.files.each { nativeJar ->
-            def abi = ['armeabi-v7a', 'arm64-v8a', 'x86', 'x86_64']
+            def abi = ['armeabi-v7a', 'arm64-v8a', 'x86_64', 'x86']
                 .find { nativeJar.name.contains("natives-${it}") }
             if (abi == null) {
                 throw new GradleException("Unknown libGDX native classifier: ${nativeJar.name}")
