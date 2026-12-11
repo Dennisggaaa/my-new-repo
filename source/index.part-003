@@ -1,0 +1,1000 @@
+  const gb = chunkGB((bx0 + bx1) / 2, (bz0 + bz1) / 2);
+  // slab + sidewalk
+  gb.box(bx0, 0, bz0, bx1, 0.15, bz1, COL.side, MAT.SIDEWALK, { skip: 32 });
+  // lot surface
+  const lotCol = { res: COL.grass, park: COL.grass, downtown: COL.plaza, mid: C('#a6a39c'), port: C('#8e8c88'), beach: C('#d8ccb4') }[d];
+  const lotMat = (d === 'res' || d === 'park') ? MAT.GRASS : MAT.SIDEWALK;
+  gb.flat(lx0, lz0, lx1, lz1, 0.165, lotCol, lotMat);
+  // curb edge strip
+  // lamps along the curb + furniture
+  const lampSide = (ax, az, bx, bz, nx, nz) => {
+    const len = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.floor((len - 10) / 26));
+    for (let k = 0; k <= n; k++) {
+      const t = n === 0 ? 0.5 : k / n, x = lerp(ax, bx, t) + nx * 0.7, z = lerp(az, bz, t) + nz * 0.7;
+      addLamp(x, z, -nx, -nz);
+      if (Math.random() < 0.25) dpropAdd(Math.random() < 0.5 ? 'trash' : 'hyd', x + (bx - ax) / len * 3 + nx * 0.6, z + (bz - az) / len * 3 + nz * 0.6, 0);
+    }
+    if (d === 'res' && !sp) for (let s = 6; s < len - 6; s += 2.3) { if (Math.random() < 0.1) { s += 3.2; continue; } const t = s / len; dpropAdd('fence', lerp(ax, bx, t) + nx * (CITY.SW - 0.35), lerp(az, bz, t) + nz * (CITY.SW - 0.35), Math.atan2(bx - ax, bz - az)); }
+  };
+  lampSide(bx0 + 7, bz0, bx1 - 7, bz0, 0, 1); lampSide(bx0 + 7, bz1, bx1 - 7, bz1, 0, -1);
+  lampSide(bx0, bz0 + 7, bx0, bz1 - 7, 1, 0); lampSide(bx1, bz0 + 7, bx1, bz1 - 7, -1, 0);
+  if (sp) return genSpecial(B);
+  if (d === 'downtown') genDowntown(B);
+  else if (d === 'mid') genMid(B, false);
+  else if (d === 'beach') genMid(B, true);
+  else if (d === 'res') genRes(B);
+  else if (d === 'port') genPort(B);
+  else if (d === 'park') genPark(B);
+}
+
+function genDowntown(B) {
+  const { lx0, lx1, lz0, lz1 } = B;
+  const cdist = Math.hypot((lx0 + lx1) / 2 - 0, (lz0 + lz1) / 2 - 0) / 160;
+  const hmax = lerp(230, 90, clamp(cdist, 0, 1));
+  const lay = Math.random();
+  const parcels = [];
+  if (lay < 0.35) parcels.push([lx0, lz0, lx1, lz1]);
+  else if (lay < 0.7) { const m = (lx0 + lx1) / 2; if (Math.random() < 0.5) { parcels.push([lx0, lz0, m - 2, lz1], [m + 2, lz0, lx1, lz1]); } else { const mz = (lz0 + lz1) / 2; parcels.push([lx0, lz0, lx1, mz - 2], [lx0, mz + 2, lx1, lz1]); } }
+  else { const m = (lx0 + lx1) / 2, mz = (lz0 + lz1) / 2; parcels.push([lx0, lz0, m - 2, mz - 2], [m + 2, lz0, lx1, mz - 2], [lx0, mz + 2, m - 2, lz1], [m + 2, mz + 2, lx1, lz1]); }
+  const gb = chunkGB((lx0 + lx1) / 2, (lz0 + lz1) / 2);
+  for (const [x0, z0, x1, z1] of parcels) {
+    const w = x1 - x0, dz = z1 - z0;
+    const glass = Math.random() < 0.62;
+    const col = glass ? pick(PAL.glass) : pick(PAL.concrete), mat = glass ? MAT.GLASS_TOWER : MAT.FACADE;
+    const H = Math.max(40, hmax * rand(0.45, 1.0)) * (parcels.length > 2 ? 0.75 : 1);
+    const inset = Math.min(w, dz) > 30 ? rand(4, 8) : 2;
+    // podium
+    if (Math.min(w, dz) > 26 && Math.random() < 0.7) {
+      const ph = rand(8, 14);
+      building(x0 + 1, z0 + 1, x1 - 1, z1 - 1, ph, pick(PAL.concrete), MAT.SHOP, { ac: false });
+      if (Math.random() < 0.4) billboard((x0 + x1) / 2, ph + 0.9, z0 + 2, 0, -1, randi(6, 16), 12);
+    }
+    const tx0 = x0 + inset, tx1 = x1 - inset, tz0 = z0 + inset, tz1 = z1 - inset;
+    const h1 = H * rand(0.65, 0.85);
+    building(tx0, tz0, tx1, tz1, h1, col, mat, { noParapet: glass, ac: false });
+    const s = Math.min(tx1 - tx0, tz1 - tz0) * rand(0.1, 0.2);
+    building(tx0 + s, tz0 + s, tx1 - s, tz1 - s, H, col, mat, { noCol: true, ac: !glass, uOff: 0.3 });
+    const s2 = s + Math.min(tx1 - tx0, tz1 - tz0) * 0.15;
+    if (Math.random() < 0.6) building(tx0 + s2, tz0 + s2, tx1 - s2, tz1 - s2, H + rand(4, 12), col, mat, { noCol: true, ac: false, uOff: 0.7 });
+    const cx = (tx0 + tx1) / 2, cz = (tz0 + tz1) / 2;
+    if (Math.random() < 0.5) { const hh = H + 14 + rand(5, 25); gb.box(cx - 0.4, H, cz - 0.4, cx + 0.4, hh, cz + 0.4, COL.metal, MAT.METAL); gb.cbox(cx, hh + 0.3, cz, 0.7, 0.6, 0.7, C('#ff2020'), MAT.NEON); }
+    else if (Math.random() < 0.5) { // helipad
+      const hy = H + 0.9; gb.cyl(cx, H, cz, 7, 0.95, 16, COL.dark, MAT.ROOF, true);
+      gb.box(cx - 2, hy + 0.06, cz - 0.4, cx + 2, hy + 0.08, cz + 0.4, COL.white, MAT.MARKING); gb.box(cx - 2, hy + 0.06, cz - 2.5, cx - 1.2, hy + 0.08, cz + 2.5, COL.white, MAT.MARKING); gb.box(cx + 1.2, hy + 0.06, cz - 2.5, cx + 2, hy + 0.08, cz + 2.5, COL.white, MAT.MARKING);
+    }
+    if (Math.random() < 0.25 && H > 120) { // crown neon
+      const t = H + 0.2; const nc = pick(PAL.neon);
+      gb.box(tx0 + s, t, tz0 + s - 0.2, tx1 - s, t + 0.4, tz0 + s, nc, MAT.NEON); gb.box(tx0 + s, t, tz1 - s, tx1 - s, t + 0.4, tz1 - s + 0.2, nc, MAT.NEON);
+    }
+  }
+  // plaza trees & benches
+  for (let k = 0; k < 4; k++) {
+    const x = rand(lx0 + 2, lx1 - 2), z = Math.random() < 0.5 ? lz0 + 1.5 : lz1 - 1.5;
+    if (!insideAnyCol(x, z, 1.5)) { gb.cyl(x, 0.15, z, 1.2, 0.55, 10, COL.conc, MAT.PLAIN, true); treeAt(x, z, 'tree', 0.8); }
+  }
+}
+function insideAnyCol(x, z, r) { let hit = false; queryCols(x - r, z - r, x + r, z + r, (c) => { if (c.t === 0 && x > c.x0 - r && x < c.x1 + r && z > c.z0 - r && z < c.z1 + r) hit = true; if (c.t === 1 && Math.hypot(x - c.x, z - c.z) < c.r + r) hit = true; }); return hit; }
+
+function genMid(B, beach) {
+  const { lx0, lx1, lz0, lz1, i, j } = B;
+  const a = rand(16, 22), b = rand(16, 22), c = rand(16, 22), d2 = rand(16, 22);
+  const xs = [lx0, lx0 + a, lx1 - b, lx1], zs = [lz0, lz0 + c, lz1 - d2, lz1];
+  const gb = chunkGB((lx0 + lx1) / 2, (lz0 + lz1) / 2);
+  for (let ci = 0; ci < 3; ci++) for (let cj = 0; cj < 3; cj++) {
+    if (ci === 1 && cj === 1) continue;
+    if (B.skipCell && B.skipCell(ci, cj)) continue;
+    const g = 0.8;
+    const x0 = xs[ci] + (ci === 0 ? 0.5 : g), x1 = xs[ci + 1] - (ci === 2 ? 0.5 : g), z0 = zs[cj] + (cj === 0 ? 0.5 : g), z1 = zs[cj + 1] - (cj === 2 ? 0.5 : g);
+    let h, col, mat;
+    if (beach) { h = rand(9, 30); col = pick(PAL.pastel); mat = MAT.SHOP; }
+    else {
+      const kind = Math.random();
+      h = rand(8, 38) * (Math.random() < 0.15 ? 1.6 : 1);
+      if (kind < 0.12) h = rand(40, 62); // occasional mid-rise
+      else if (kind < 0.22) h = rand(5, 9); // low shops
+      col = Math.random() < 0.3 ? pick(PAL.brick) : Math.random() < 0.25 ? pick(PAL.pastel) : pick(PAL.concrete);
+      mat = MAT.SHOP;
+    }
+    building(x0, z0, x1, z1, h, col, mat);
+    const rr = Math.random(), ix = (x1 - x0) * 0.2, iz = (z1 - z0) * 0.2;
+    if (!beach && h > 14 && rr < 0.3 && x1 - x0 > 10 && z1 - z0 > 10) building(x0 + ix, z0 + iz, x1 - ix, z1 - iz, h + rand(3, 7), pick(PAL.glass), MAT.SHOP, { noCol: true, ac: false });
+    else if (!beach && h > 10 && rr < 0.5) gb.cyl((x0 + x1) / 2, h, (z0 + z1) / 2, 1.1, 2.6, 10, C('#6b5a48'), MAT.METAL, true);
+    else if (!beach && rr < 0.62) gb.box(x0 - 0.3, h, z0 - 0.3, x1 + 0.3, h + 0.9, z1 + 0.3, pick(PAL.roof), MAT.ROOF);
+    const faces = []; if (ci === 0) faces.push(0); if (ci === 2) faces.push(1); if (cj === 0) faces.push(2); if (cj === 2) faces.push(3);
+    for (const f of faces) shopFront(x0, z0, x1, z1, f, Math.random() < 0.3 ? pick([7, 8, 13, 15, 16, 22, 23, 24, 25, 30, 31]) : undefined);
+    if (beach) {
+      // stepped art-deco top + neon verticals
+      const s = Math.min(x1 - x0, z1 - z0) * 0.2; const nc = pick(PAL.neon);
+      building(x0 + s, z0 + s, x1 - s, z1 - s, h + rand(2.5, 5), col, MAT.FACADE, { noCol: true, ac: false });
+      for (const f of faces) {
+        if (f === 0) gb.box(x0 - 0.25, 4.5, z0 + 0.3, x0, h - 0.5, z0 + 0.8, nc, MAT.NEON);
+        if (f === 1) gb.box(x1, 4.5, z1 - 0.8, x1 + 0.25, h - 0.5, z1 - 0.3, nc, MAT.NEON);
+        if (f === 2) gb.box(x1 - 0.8, 4.5, z0 - 0.25, x1 - 0.3, h - 0.5, z0, nc, MAT.NEON);
+        if (f === 3) gb.box(x0 + 0.3, 4.5, z1, x0 + 0.8, h - 0.5, z1 + 0.25, nc, MAT.NEON);
+      }
+      // balconies
+      if (Math.random() < 0.6) for (let y = 6.9; y < h - 2; y += 3.4) for (const f of faces) {
+        if (f === 1) gb.box(x1, y, z0 + 2, x1 + 1.2, y + 0.15, z1 - 2, COL.white, MAT.PLAIN);
+        if (f === 0) gb.box(x0 - 1.2, y, z0 + 2, x0, y + 0.15, z1 - 2, COL.white, MAT.PLAIN);
+      }
+    }
+    if (!beach && h > 20 && Math.random() < 0.2 && faces.length) { const f = faces[0]; const n = [[-1, 0], [1, 0], [0, -1], [0, 1]][f]; billboard((x0 + x1) / 2, h + 0.9, (z0 + z1) / 2, n[0], n[1], randi(6, 16), 11); }
+  }
+  // courtyard parking
+  const cx0 = xs[1] + 2, cx1 = xs[2] - 2, cz0 = zs[1] + 2, cz1 = zs[2] - 2;
+  gb.flat(cx0, cz0, cx1, cz1, 0.175, C('#55565a'), MAT.ASPHALT);
+  for (let x = cx0 + 1.5; x < cx1 - 2; x += 3) gb.box(x, 0.18, cz0 + 0.5, x + 0.12, 0.19, cz0 + 5, COL.white, MAT.MARKING);
+  for (let x = cx0 + 3; x < cx1 - 2; x += 3) if (Math.random() < 0.45) World.parking.push({ x: x, z: cz0 + 2.8, h: 0, d: beach ? 'beach' : 'mid' });
+  // courtyard access gap is implicit (alleys between buildings)
+  if (beach) for (let k = 0; k < 3; k++) treeAt(rand(cx0 + 2, cx1 - 2), rand(cz0 + 7, cz1 - 2), 'palm');
+}
+
+function genRes(B) {
+  const { lx0, lx1, lz0, lz1 } = B;
+  const gb = chunkGB((lx0 + lx1) / 2, (lz0 + lz1) / 2);
+  if (Math.random() < 0.18) { // apartments
+    const m = (lx0 + lx1) / 2;
+    for (const [x0, x1] of [[lx0 + 3, m - 4], [m + 4, lx1 - 3]]) building(x0, lz0 + 6, x1, lz1 - 6, rand(13, 22), pick(PAL.house), MAT.FACADE);
+    for (let k = 0; k < 6; k++) treeAt(rand(lx0 + 2, lx1 - 2), Math.random() < 0.5 ? lz0 + 3 : lz1 - 3, 'tree');
+    World.parking.push({ x: m, z: (lz0 + lz1) / 2 - 6, h: 0, d: 'res' }, { x: m, z: (lz0 + lz1) / 2 + 6, h: PI, d: 'res' });
+    return;
+  }
+  const cw = (lx1 - lx0) / 3, cd = (lz1 - lz0) / 3;
+  for (let ci = 0; ci < 3; ci++) for (let cj = 0; cj < 3; cj++) {
+    const px0 = lx0 + ci * cw, pz0 = lz0 + cj * cd, px1 = px0 + cw, pz1 = pz0 + cd;
+    const pcx = (px0 + px1) / 2, pcz = (pz0 + pz1) / 2;
+    if (ci === 1 && cj === 1) { // backyard pools/garden
+      if (Math.random() < 0.6) { gb.box(pcx - 4, 0.165, pcz - 2.5, pcx + 4, 0.25, pcz + 2.5, COL.white, MAT.PLAIN); gb.flat(pcx - 3.5, pcz - 2, pcx + 3.5, pcz + 2, 0.26, [1, 1, 1], MAT.POOL); }
+      treeAt(pcx + rand(-6, 6), pcz + rand(-6, -4), 'tree');
+      continue;
+    }
+    // facing: prefer street side
+    let face = ci === 0 ? 0 : ci === 2 ? 1 : cj === 0 ? 2 : 3;
+    const hw = rand(9, 12.5) / 2, hd = rand(8, 10.5) / 2;
+    let hx = pcx, hz = pcz;
+    const set = 2.5;
+    if (face === 0) hx = px0 + set + hd + 2; if (face === 1) hx = px1 - set - hd - 2; if (face === 2) hz = pz0 + set + hd + 2; if (face === 3) hz = pz1 - set - hd - 2;
+    const rot = face < 2; // swap dims so long side faces street
+    const ex = rot ? hd : hw, ez = rot ? hw : hd;
+    const fl = Math.random() < 0.45 ? 2 : 1, h = 0.15 + fl * 3.2;
+    const col = pick(PAL.house);
+    building(hx - ex, hz - ez, hx + ex, hz + ez, h, col, MAT.HOUSE, { noParapet: true, ac: false });
+    if (Math.random() < 0.3) chunkGB(hx, hz).box(hx - ex - 0.2, h, hz - ez - 0.2, hx + ex + 0.2, h + 0.3, hz + ez + 0.2, pick(PAL.roof), MAT.ROOF);
+    else chunkGB(hx, hz).gable(hx - ex, hz - ez, hx + ex, hz + ez, h, rand(1.8, 3), pick(PAL.roof), MAT.ROOF, 0.5);
+    // door
+    const dn = [[-1, 0], [1, 0], [0, -1], [0, 1]][face];
+    const dx = hx + dn[0] * (ex + 0.03), dz = hz + dn[1] * (ez + 0.03);
+    gb.cbox(dx, 1.2, dz, Math.abs(dn[1]) * 1.1 + 0.08, 2.1, Math.abs(dn[0]) * 1.1 + 0.08, C('#5a3a2a'), MAT.WOOD);
+    // driveway + parked car
+    const dwx = hx + dn[1] * (ex - 2), dwz = hz - dn[0] * (ez - 2);
+    const sx = face === 0 ? lx0 - 0.1 : face === 1 ? lx1 + 0.1 : dwx, sz = face === 2 ? lz0 - 0.1 : face === 3 ? lz1 + 0.1 : dwz;
+    const ddx = face < 2 ? dwx : dwx, ddz = face < 2 ? dwz : dwz;
+    if (face < 2) gb.flat(Math.min(sx, hx + dn[0] * ex), ddz - 1.6, Math.max(sx, hx + dn[0] * ex), ddz + 1.6, 0.172, COL.conc, MAT.SIDEWALK);
+    else gb.flat(ddx - 1.6, Math.min(sz, hz + dn[1] * ez), ddx + 1.6, Math.max(sz, hz + dn[1] * ez), 0.172, COL.conc, MAT.SIDEWALK);
+    if (Math.random() < 0.4) {
+      const t = 0.5, px = face < 2 ? lerp(sx, hx + dn[0] * ex, t) : ddx, pz = face < 2 ? ddz : lerp(sz, hz + dn[1] * ez, t);
+      World.parking.push({ x: px, z: pz, h: face === 0 ? PI / 2 : face === 1 ? -PI / 2 : face === 2 ? 0 : PI, d: 'res' });
+    }
+    // trees
+    if (Math.random() < 0.8) treeAt(pcx + rand(-cw * 0.35, cw * 0.35) * (face < 2 ? 0 : 1) + (face < 2 ? -dn[0] * (cw * 0.35) : 0), pcz + (face < 2 ? rand(-cd * 0.3, cd * 0.3) : -dn[1] * cd * 0.35), Math.random() < 0.3 ? 'palm' : 'tree');
+    if (Math.random() < 0.7) stamp(TPL.bush, hx + dn[0] * (ex + 1) + dn[1] * 3, 0.165, hz + dn[1] * (ez + 1) - dn[0] * 3, 0);
+  }
+  // low hedges along the lot edge
+  const hc = C('#3e6a2a');
+  gb.box(lx0, 0.165, lz0, lx0 + 0.6, 0.9, lz0 + 6, hc, MAT.LEAVES); gb.box(lx1 - 0.6, 0.165, lz1 - 6, lx1, 0.9, lz1, hc, MAT.LEAVES);
+}
+
+function genPort(B) {
+  const { lx0, lx1, lz0, lz1 } = B;
+  const gb = chunkGB((lx0 + lx1) / 2, (lz0 + lz1) / 2);
+  const split = Math.random() < 0.5;
+  const ws = split ? [[lx0 + 2, lz0 + 2, lx1 - 2, lz0 + 26], [lx0 + 2, lz1 - 22, lx0 + 30, lz1 - 2]] : [[lx0 + 3, lz0 + 3, lx1 - 3, lz0 + 32]];
+  for (const [x0, z0, x1, z1] of ws) {
+    const h = rand(8, 13), col = pick(PAL.ware);
+    building(x0, z0, x1, z1, h, col, MAT.CORRUGATED, { noParapet: true, ac: false });
+    gb.gable(x0, z0, x1, z1, h, 1.4, [col[0] * 0.8, col[1] * 0.8, col[2] * 0.8], MAT.ROOF, 0.3);
+    for (let x = x0 + 4; x < x1 - 5; x += 9) gb.box(x, 0.15, z1, x + 5, 5.2, z1 + 0.12, C('#4a4e54'), MAT.CORRUGATED);
+    gb.box(x0 + 2, h - 2.2, z1, x0 + 10, h - 0.8, z1 + 0.15, pick(PAL.neon), MAT.EMISSIVE);
+  }
+  // containers
+  const yx0 = split ? lx0 + 34 : lx0 + 4, yz0 = split ? lz1 - 24 : lz0 + 38;
+  for (let x = yx0; x < lx1 - 7; x += 7) for (let z = yz0; z < lz1 - 3; z += 3) {
+    if (Math.random() < 0.35) continue;
+    const st = randi(1, 3);
+    for (let s = 0; s < st; s++) gb.box(x, 0.15 + s * 2.6, z, x + 6.1, 0.15 + (s + 1) * 2.6 - 0.02, z + 2.45, pick(PAL.cont), MAT.CORRUGATED, { uOff: 0 });
+    boxCol(x, z, x + 6.1, z + 2.45, st * 2.6);
+  }
+  // fence
+  const fc = C('#5a5e62');
+  gb.box(lx0, 0.15, lz0, lx1, 2.2, lz0 + 0.08, fc, MAT.METAL); boxCol(lx0, lz0, lx1, lz0 + 0.1, 2.2);
+  if (Math.random() < 0.5) World.parking.push({ x: (lx0 + lx1) / 2, z: lz1 - 4, h: PI / 2, d: 'port' });
+}
+
+function genPark(B) {
+  const { lx0, lx1, lz0, lz1 } = B;
+  const gb = chunkGB((lx0 + lx1) / 2, (lz0 + lz1) / 2);
+  const cx = (lx0 + lx1) / 2, cz = (lz0 + lz1) / 2;
+  gb.flat(cx - 2, lz0, cx + 2, lz1, 0.175, COL.plaza, MAT.SIDEWALK); gb.flat(lx0, cz - 2, lx1, cz + 2, 0.176, COL.plaza, MAT.SIDEWALK);
+  // fountain / pond
+  gb.cyl(cx, 0.15, cz, 6, 0.6, 20, COL.conc, MAT.PLAIN, true);
+  gb.cyl(cx, 0.75, cz, 5.4, 0.01, 20, [1, 1, 1], MAT.POOL, true);
+  gb.cyl(cx, 0.6, cz, 0.6, 2.2, 10, COL.conc, MAT.PLAIN, true);
+  circCol(cx, cz, 6, 0.75, 'fountain');
+  World.places['fountain' + B.i + B.j] = { x: cx, z: cz, fountain: true };
+  const beachy = B.d === 'park' && B.i >= 12;
+  for (let k = 0; k < 26; k++) {
+    const x = rand(lx0 + 3, lx1 - 3), z = rand(lz0 + 3, lz1 - 3);
+    if (Math.abs(x - cx) < 4 || Math.abs(z - cz) < 4 || Math.hypot(x - cx, z - cz) < 9) continue;
+    treeAt(x, z, beachy ? 'palm' : (Math.random() < 0.2 ? 'palm' : 'tree'));
+  }
+  for (let k = 0; k < 6; k++) { const s = k % 2 ? 1 : -1; stamp(TPL.bench, cx + s * 3.2, 0.165, cz + (k - 3) * 6 + 10 * Math.sign(k - 2.5), s > 0 ? -PI / 2 : PI / 2); }
+}
+
+function genSpecial(B) {
+  const { lx0, lx1, lz0, lz1, sp } = B;
+  if (typeof SPECIAL_GEN !== 'undefined' && SPECIAL_GEN[sp]) return SPECIAL_GEN[sp](B);
+  const gb = chunkGB((lx0 + lx1) / 2, (lz0 + lz1) / 2);
+  const cx = (lx0 + lx1) / 2, cz = (lz0 + lz1) / 2;
+  if (sp === 'clothing' || sp === 'gun') {
+    // regular mid block, but west-middle cell replaced by the shop
+    B.skipCell = (ci, cj) => ci === 0 && cj === 1;
+    genMid(B, false);
+    const x0 = lx0 + 0.5, x1 = lx0 + 17, z0 = cz - 9, z1 = cz + 9;
+    const col = sp === 'clothing' ? C('#f2e8f0') : C('#4a4a4e');
+    building(x0, z0, x1, z1, 9, col, MAT.SHOP);
+    shopFront(x0, z0, x1, z1, 0, sp === 'clothing' ? 0 : 1);
+    signQuad(gb, x0 - 0.25, 7.2, cz, 10, 2.5, -1, 0, sp === 'clothing' ? 0 : 1);
+    World.places[sp] = { x: B.bx0 + 2.2, z: cz, name: sp === 'clothing' ? 'Магазин одежды MODA' : 'Оружейный магазин ARSENAL', icon: sp === 'clothing' ? 'M' : 'A', col: sp === 'clothing' ? '#ff4aa8' : '#ff4a3a' };
+  } else if (sp === 'hospital') {
+    building(lx0 + 6, lz0 + 6, lx1 - 6, lz1 - 16, 24, C('#eef0f2'), MAT.FACADE);
+    building(lx0 + 14, lz0 + 14, lx1 - 14, lz1 - 24, 30, C('#e2e6ea'), MAT.FACADE, { noCol: true });
+    const hy = 30.9; gb.cyl(cx, 30, cz - 5, 6, 0.95, 16, COL.dark, MAT.ROOF, true);
+    gb.box(cx - 2, hy + 0.06, cz - 5.4, cx + 2, hy + 0.08, cz - 4.6, COL.white, MAT.MARKING);
+    signQuad(gb, cx, 20, lz1 - 15.75, 16, 4, 0, 1, 2);
+    signQuad(gb, lx1 - 5.75, 18, cz - 6, 6, 1.5, 1, 0, 29);
+    gb.box(cx - 8, 3.4, lz1 - 16, cx + 8, 3.6, lz1 - 11, COL.white, MAT.PLAIN);
+    for (const x of [cx - 7.5, cx + 7.5]) gb.box(x - 0.2, 0.15, lz1 - 11.4, x + 0.2, 3.4, lz1 - 11, COL.white, MAT.PLAIN);
+    World.places.hospital = { x: cx, z: lz1 - 8, h: 0, name: 'Госпиталь Святой Марии', icon: 'H', col: '#ff5050' };
+    World.parking.push({ x: lx0 + 4, z: lz1 - 6, h: PI / 2, d: 'mid' });
+    for (let k = 0; k < 5; k++) treeAt(lx0 + 5 + k * 11, lz1 - 2, 'tree', 0.8);
+  } else if (sp === 'police') {
+    building(lx0 + 4, lz0 + 4, lx1 - 4, cz - 2, 14, C('#c8d0d8'), MAT.FACADE);
+    gb.box(lx0 + 4, 11.5, cz - 2, lx1 - 4, 12.3, cz - 1.8, C('#2050c0'), MAT.NEON);
+    signQuad(gb, cx, 8, cz - 1.75, 14, 3.5, 0, 1, 3);
+    gb.flat(lx0 + 2, cz + 1, lx1 - 2, lz1 - 2, 0.18, C('#4a4b4e'), MAT.ASPHALT);
+    for (let x = lx0 + 5; x < lx1 - 5; x += 4) gb.box(x, 0.185, cz + 2, x + 0.12, 0.19, cz + 7, COL.white, MAT.MARKING);
+    for (let k = 0; k < 4; k++) World.parking.push({ x: lx0 + 7 + k * 8, z: cz + 4.5, h: 0, d: 'police', police: true });
+    gb.cyl(lx1 - 6, 0.15, cz + 18, 0.1, 10, 6, COL.metal, MAT.METAL, false);
+    World.places.police = { x: cx, z: cz + 10, h: 0, name: 'Полицейский участок', icon: '★', col: '#4a8aff' };
+  } else if (sp === 'club') {
+    B.skipCell = (ci, cj) => ci === 0 && cj === 1;
+    genMid(B, true);
+    const x0 = lx0 + 0.5, x1 = lx0 + 18, z0 = cz - 9, z1 = cz + 9;
+    building(x0, z0, x1, z1, 14, C('#1a1424'), MAT.SHOP);
+    for (const y of [5, 9, 13]) gb.box(x0 - 0.15, y, z0, x0, y + 0.3, z1, y === 9 ? C('#2af0ff') : C('#c84aff'), MAT.NEON);
+    gb.box(x0 - 0.15, 0.15, z0 + 0.4, x0, 14, z0 + 0.9, C('#ff3aa0'), MAT.NEON); gb.box(x0 - 0.15, 0.15, z1 - 0.9, x0, 14, z1 - 0.4, C('#ff3aa0'), MAT.NEON);
+    signQuad(gb, x0 - 0.3, 7.2, cz, 12, 3, -1, 0, 32);
+    gb.box(x0 - 3, 3.0, cz - 3, x0, 3.15, cz + 3, C('#2a0a3a'), MAT.CLOTH);
+    for (const dz of [-2.6, 2.6]) gb.cyl(x0 - 2.6, 0.15, cz + dz, 0.06, 2.9, 6, C('#d0b060'), MAT.METAL, true);
+    World.places.club = { x: B.bx0 + 2.2, z: cz, name: 'Клуб «Неон Лагуна»', icon: '♪', col: '#c84aff' };
+  } else if (sp === 'pier9') {
+    building(lx0 + 3, lz0 + 3, lx1 - 3, lz0 + 30, 12, C('#5a6a7a'), MAT.CORRUGATED, { noParapet: true, ac: false });
+    gb.gable(lx0 + 3, lz0 + 3, lx1 - 3, lz0 + 30, 12, 1.4, C('#4a5866'), MAT.ROOF, 0.3);
+    for (let x = lx0 + 8; x < lx1 - 8; x += 12) gb.box(x, 0.15, lz0 + 30, x + 6, 5.5, lz0 + 30.15, C('#3a3e44'), MAT.CORRUGATED);
+    signQuad(gb, cx, 9, lz0 + 30.2, 10, 2.5, 0, 1, 35);
+    gb.flat(lx0 + 2, lz0 + 32, lx1 - 2, lz1 - 2, 0.18, C('#57585a'), MAT.ASPHALT);
+    for (let k = 0; k < 6; k++) { const x = lx0 + 4 + k * 8, z = lz1 - 6; gb.box(x, 0.15, z, x + 6.1, 2.75, z + 2.45, pick(PAL.cont), MAT.CORRUGATED); boxCol(x, z, x + 6.1, z + 2.45, 2.6); }
+    gb.box(lx0, 0.15, lz0, lx1, 2.2, lz0 + 0.08, C('#5a5e62'), MAT.METAL); boxCol(lx0, lz0, lx1, lz0 + 0.1, 2.2);
+    World.places.pier9 = { x: cx, z: lz0 + 40, name: 'Пирс 9 · склад 14', icon: '14', col: '#ffd02a' };
+  } else if (sp === 'respray') {
+    building(lx0 + 2, lz0 + 2, lx1 - 2, cz - 6, 16, pick(PAL.concrete), MAT.FACADE);
+    // garage: three walls + roof, open to +x street
+    const gx0 = lx1 - 22, gx1 = lx1 - 0.5, gz0 = cz - 2, gz1 = cz + 10, gh = 6;
+    const wc = C('#d8c070');
+    gb.box(gx0, 0.15, gz0, gx1, gh, gz0 + 0.4, wc, MAT.FACADE); boxCol(gx0, gz0, gx1, gz0 + 0.4, gh);
+    gb.box(gx0, 0.15, gz1 - 0.4, gx1, gh, gz1, wc, MAT.FACADE); boxCol(gx0, gz1 - 0.4, gx1, gz1, gh);
+    gb.box(gx0, 0.15, gz0, gx0 + 0.4, gh, gz1, wc, MAT.FACADE); boxCol(gx0, gz0, gx0 + 0.4, gz1, gh);
+    gb.box(gx0, gh, gz0, gx1, gh + 0.4, gz1, C('#4a4a4a'), MAT.ROOF);
+    gb.flat(gx0 + 0.4, gz0 + 0.4, gx1, gz1 - 0.4, 0.18, C('#3a3a3c'), MAT.ASPHALT);
+    signQuad(gb, gx1 - 0.2, gh + 1.6, (gz0 + gz1) / 2, 11, 2.75, 1, 0, 4);
+    World.places.respray = { x: gx0 + 8, z: (gz0 + gz1) / 2, name: 'Гараж Тито · покраска', icon: '$', col: '#f2c230', r: 5 };
+    World.places.tito = { x: gx1 + 2.5, z: gz1 + 3, name: 'Гараж Тито', icon: 'T', col: '#5ad0ff' };
+    signQuad(gb, gx1 - 0.2, gh + 3.6, (gz0 + gz1) / 2, 9, 2.25, 1, 0, 37);
+    genParkSmall(lx0 + 2, cz + 12, lx1 - 24, lz1 - 2);
+  }
+}
+function genParkSmall(x0, z0, x1, z1) { for (let k = 0; k < 6; k++) treeAt(rand(x0 + 2, x1 - 2), rand(z0 + 2, z1 - 2), 'tree'); }
+
+// ---------- lamps ----------
+function addLamp(x, z, ax, az) {
+  const L = { x, z, ax, az, h: 7, fallen: false, ft: 0, fx: 0, fz: 0, y: groundY(x, z) };
+  L.col = circCol(x, z, 0.22, 7, 'lamp'); L.col.lamp = L;
+  World.lamps.push(L);
+}
+
+// ---------- roads ----------
+function genRoads() {
+  const N = 16;
+  // nodes
+  for (let k = 0; k <= N; k++) { World.nodes[k] = []; for (let l = 0; l <= N; l++) World.nodes[k][l] = { k, l, x: lineC(k), z: lineC(l), ph: Math.random() * 22, light: k > 0 && k < N && l > 0 && l < N }; }
+  const asph = COL.asphalt;
+  for (let k = 0; k <= N; k++) for (let l = 0; l <= N; l++) {
+    const x = lineC(k), z = lineC(l), hk = roadHalf(k), hl = roadHalf(l);
+    chunkGB(x, z).flat(x - hk, z - hl, x + hk, z + hl, 0, asph, MAT.ASPHALT);
+    // vertical segment k from l to l+1
+    if (l < N) segRoad(k, l, true);
+    if (k < N) segRoad(l, k, false);
+  }
+}
+// segment along line `line`, between cross lines a and a+1. vertical: line is x index
+function segRoad(line, a, vertical) {
+  const c = lineC(line), h = roadHalf(line);
+  const s0 = lineC(a) + roadHalf(a), s1 = lineC(a + 1) - roadHalf(a + 1);
+  const mid = (s0 + s1) / 2;
+  const gb = vertical ? chunkGB(c, mid) : chunkGB(mid, c);
+  const Q = (u0, u1, v0, v1, y, col, mat) => { if (vertical) gb.flat(u0, v0, u1, v1, y, col, mat); else gb.flat(v0, u0, v1, u1, y, col, mat); };
+  const BX = (u0, u1, v0, v1, y0, y1, col, mat) => { if (vertical) gb.box(u0, y0, v0, u1, y1, v1, col, mat); else gb.box(v0, y0, u0, v1, y1, u1, col, mat); };
+  Q(c - h, c + h, s0, s1, 0, COL.asphalt, MAT.ASPHALT);
+  const ring = line === 0 || line === 16, boul = line === 8;
+  const W = COL.white, Y = COL.yellow, my = 0.012;
+  if (ring) {
+    BX(c - 0.35, c + 0.35, s0 + 1, s1 - 1, 0, 0.85, COL.conc, MAT.PLAIN);
+    if (vertical) boxCol(c - 0.35, s0 + 1, c + 0.35, s1 - 1, 0.85); else boxCol(s0 + 1, c - 0.35, s1 - 1, c + 0.35, 0.85);
+    for (const sgn of [-1, 1]) {
+      Q(c + sgn * 0.6 - 0.07, c + sgn * 0.6 + 0.07, s0, s1, my, Y, MAT.MARKING);
+      Q(c + sgn * 10.5 - 0.08, c + sgn * 10.5 + 0.08, s0, s1, my, W, MAT.MARKING);
+      for (const off of [4.1, 7.6]) for (let t = s0 + 2; t < s1 - 4; t += 10) Q(c + sgn * off - 0.07, c + sgn * off + 0.07, t, t + 4, my, W, MAT.MARKING);
+    }
+    // median lamps
+    for (let t = s0 + 10; t < s1 - 5; t += 34) { const lx = vertical ? c : t, lz = vertical ? t : c; addLamp(lx + (vertical ? 0.5 : 0), lz + (vertical ? 0 : 0.5), vertical ? 1 : 0, vertical ? 0 : 1); addLamp(lx - (vertical ? 0.5 : 0), lz - (vertical ? 0 : 0.5), vertical ? -1 : 0, vertical ? 0 : -1); }
+  } else if (boul) {
+    BX(c - 1.2, c + 1.2, s0 + 3, s1 - 3, 0, 0.18, COL.curb, MAT.PLAIN);
+    Q(c - 1.05, c + 1.05, s0 + 3.1, s1 - 3.1, 0.185, COL.grass, MAT.GRASS);
+    if (vertical) boxCol(c - 1.2, s0 + 3, c + 1.2, s1 - 3, 0.18); else boxCol(s0 + 3, c - 1.2, s1 - 3, c + 1.2, 0.18);
+    for (let t = s0 + 8; t < s1 - 6; t += 12) treeAt(vertical ? c : t, vertical ? t : c, 'palm', 0.9);
+    for (const sgn of [-1, 1]) for (let t = s0 + 2; t < s1 - 4; t += 10) Q(c + sgn * 4.5 - 0.07, c + sgn * 4.5 + 0.07, t, t + 4, my, W, MAT.MARKING);
+  } else {
+    Q(c - 0.22, c - 0.08, s0 + 1, s1 - 1, my, Y, MAT.MARKING); Q(c + 0.08, c + 0.22, s0 + 1, s1 - 1, my, Y, MAT.MARKING);
+    for (const sgn of [-1, 1]) for (let t = s0 + 4; t < s1 - 6; t += 9) Q(c + sgn * 3.5 - 0.07, c + sgn * 3.5 + 0.07, t, t + 3.5, my, W, MAT.MARKING);
+  }
+  // crosswalks + stop lines at both ends (city roads only on inner junctions)
+  for (const end of [0, 1]) {
+    const crossK = a + end; const atRing = crossK === 0 || crossK === 16;
+    if (atRing && !ring) { /* T into ring */ }
+    const base = end === 0 ? s0 : s1, dir = end === 0 ? 1 : -1;
+    for (let u = c - h + 0.8; u < c + h - 0.8; u += 1.3) Q(u, u + 0.6, Math.min(base + dir * 0.6, base + dir * 3.6), Math.max(base + dir * 0.6, base + dir * 3.6), my, W, MAT.MARKING);
+    // stop line on incoming side
+    const sl = base + dir * 4.2;
+    if (vertical) { const sgnIn = end === 0 ? -1 : 1; Q(Math.min(c, c + sgnIn * h * 0.95), Math.max(c, c + sgnIn * h * 0.95), Math.min(sl, sl + dir * 0.4), Math.max(sl, sl + dir * 0.4), my, W, MAT.MARKING); }
+    else { const sgnIn = end === 0 ? 1 : -1; Q(Math.min(c, c + sgnIn * h * 0.95), Math.max(c, c + sgnIn * h * 0.95), Math.min(sl, sl + dir * 0.4), Math.max(sl, sl + dir * 0.4), my, W, MAT.MARKING); }
+  }
+}
+function genTrafficPoles() {
+  for (let k = 1; k < 16; k++) for (let l = 1; l < 16; l++) {
+    const n = World.nodes[k][l]; const hk = roadHalf(k), hl = roadHalf(l);
+    const gb = chunkGB(n.x, n.z);
+    // corners: [sx, sz, faceX, faceZ, axis(0=NS,1=EW)]
+    const corners = [[1, 1, 0, 1, 0], [1, -1, 1, 0, 1], [-1, -1, 0, -1, 0], [-1, 1, -1, 0, 1]];
+    for (const [sx, sz, fx, fz, ax] of corners) {
+      const px = n.x + sx * (hk + 0.9), pz = n.z + sz * (hl + 0.9);
+                  const tcol = circCol(px, pz, 0.2, 5.6, 'pole');
+      World.tl.push({ n, x: px + fx * 0.42, z: pz + fz * 0.42, fx, fz, ax, px, pz, col: tcol }); tcol.tl = World.tl[World.tl.length - 1];
+    }
+  }
+}
+// light state for axis (0 = traffic moving along z / NS, 1 = along x / EW): 0 green,1 yellow,2 red
+function lightState(n, ax, t) {
+  if (!n.light) return 0;
+  const p = (t + n.ph) % 22;
+  if (ax === 0) return p < 9 ? 0 : p < 11 ? 1 : 2;
+  return p >= 11 && p < 20 ? 0 : p >= 20 ? 1 : 2;
+}
+
+// ---------- outskirts, beach, port quay, pier ----------
+function genOutside() {
+  const gbAt = chunkGB;
+  // grass strips W, N, S(quay)
+  const strip = (x0, z0, x1, z1, col, mat, y) => {
+    for (let x = x0; x < x1; x += 160) for (let z = z0; z < z1; z += 160) { const xe = Math.min(x + 160, x1), ze = Math.min(z + 160, z1); for (const [xa, xb] of (typeof isNY === 'function' && isNY() ? nyClipX(x, xe) : [[x, xe]])) gbAt((xa + xb) / 2, (z + ze) / 2).flat(xa, z, xb, ze, y, col, mat); }
+  };
+  strip(LAND.minX + 14, -651, -651, 651, COL.grass, MAT.GRASS, 0.15);
+  strip(LAND.minX + 14, LAND.minZ + 14, 651, -651, COL.grass, MAT.GRASS, 0.15);
+  strip(-651, 651, 651, LAND.maxZ, C('#9a978f'), MAT.SIDEWALK, 0.15);
+  strip(LAND.minX + 14, 651, -651, LAND.maxZ - 14, COL.grass, MAT.GRASS, 0.15);
+  // sloped sand edges (W, N, SW)
+  const slope = (ax, az, bx, bz, ox, oz) => { // edge from a to b, outward normal o
+    for (let t = 0; t < 1; t += 0.1) {
+      const x0 = lerp(ax, bx, t), z0 = lerp(az, bz, t), x1 = lerp(ax, bx, t + 0.1), z1 = lerp(az, bz, t + 0.1);
+      const gb = gbAt((x0 + x1) / 2, (z0 + z1) / 2);
+      const P = (x, z, d) => [x + ox * d, d < 14 ? lerp(0.15, -0.05, (d + 0) / 14) : -0.05 - (d - 14) * 0.08, z + oz * d];
+      const a1 = P(x0 - ox * 14, z0 - oz * 14, 0), b1 = P(x1 - ox * 14, z1 - oz * 14, 0), a2 = P(x0, z0, 0), b2 = P(x1, z1, 0);
+      a2[1] = -0.05; b2[1] = -0.05;
+      const a3 = [x0 + ox * 60, -4.85, z0 + oz * 60], b3 = [x1 + ox * 60, -4.85, z1 + oz * 60];
+      gb.quadN(a1, a2, b2, b1, COL.sand, MAT.SAND); gb.quadN(a2, a3, b3, b2, COL.sand, MAT.SAND);
+    }
+  };
+  slope(LAND.minX, LAND.maxZ - 14, LAND.minX, LAND.minZ + 14, -1, 0);
+  slope(LAND.minX + 14, LAND.minZ, LAND.maxX, LAND.minZ, 0, -1);
+  slope(LAND.minX + 14, LAND.maxZ, -651, LAND.maxZ, 0, 1);
+  // corners filler
+  // trees on outskirts
+  for (let k = 0; k < 140; k++) {
+    const side = k % 3; let x, z;
+    if (side === 0) { x = rand(LAND.minX + 18, -656); z = rand(-640, 640); } else if (side === 1) { x = rand(-640, 640); z = rand(LAND.minZ + 18, -656); } else { x = rand(LAND.minX + 18, -656); z = rand(656, LAND.maxZ - 18); }
+    treeAt(x, z, Math.random() < 0.5 ? 'palm' : 'tree');
+  }
+  // EAST BEACH
+  for (let z = -705; z < 705; z += 160) {
+    const ze = Math.min(z + 160, 705); const gb = gbAt(700, (z + ze) / 2);
+    gb.quadN([651, sandY(651), ze], [LAND.maxX, sandY(LAND.maxX), ze], [LAND.maxX, sandY(LAND.maxX), z], [651, sandY(651), z], COL.sand, MAT.SAND);
+    gb.quadN([LAND.maxX, sandY(LAND.maxX), ze], [LAND.maxX + 70, sandY(LAND.maxX) - 70 * 0.08, ze], [LAND.maxX + 70, sandY(LAND.maxX) - 70 * 0.08, z], [LAND.maxX, sandY(LAND.maxX), z], COL.sand, MAT.SAND);
+    // boardwalk
+    gb.box(655, 0, z, 664, 0.3, ze, C('#9a7a5a'), MAT.WOOD, { skip: 32 });
+  }
+  // south-east corner sand
+  for (let z = -705; z < 705; z += 30) { if (Math.abs(z) < 12) continue; treeAt(659.5 + (Math.random() < 0.5 ? -4 : 4), z + rand(0, 10), 'palm'); }
+  for (let z = -640; z < 640; z += 150) { const x = 735; stamp(TPL.lifeguard, x, sandY(x), z + 40, -PI / 2); boxCol(x - 1.6, z + 38.4, x + 1.6, z + 41.6, 4.6); }
+  for (let k = 0; k < 70; k++) {
+    const x = rand(690, 760), z = rand(-660, 660); if (Math.abs(z) < 14) continue;
+    stamp(pick(TPL.umb), x, sandY(x), z, 0); stamp(pick(TPL.towel), x + 1.4, sandY(x + 1.4), z + 0.3, rand(-0.3, 0.3));
+  }
+  // volleyball nets
+  for (const z of [-300, 220]) { const gb = gbAt(715, z); gb.cyl(715, 0, z - 5, 0.06, 2.6, 5, COL.white, MAT.METAL, true); gb.cyl(715, 0, z + 5, 0.06, 2.6, 5, COL.white, MAT.METAL, true); gb.box(714.98, 1.6, z - 5, 715.02, 2.5, z + 5, COL.white, MAT.CLOTH); }
+  billboard(668, 0.2, -120, -1, 0, 17, 18); boxCol(667, -128, 669, -112, 8);
+  billboard(668, 0.2, 260, -1, 0, 9, 14);
+  // PIER
+  const pg = gbAt(800, 0);
+  pg.box(PIER.x0, PIER.y - 0.5, PIER.z0, PIER.x1, PIER.y, PIER.z1, C('#8a6a4a'), MAT.WOOD);
+  // ramp
+  const r0 = sandY(PIER.ramp0);
+  pg.quadN([PIER.ramp0, r0, PIER.z1], [PIER.x0, PIER.y, PIER.z1], [PIER.x0, PIER.y, PIER.z0], [PIER.ramp0, r0, PIER.z0], C('#8a6a4a'), MAT.WOOD);
+  for (let x = PIER.x0 + 4; x < PIER.x1; x += 10) for (const z of [PIER.z0 + 0.6, PIER.z1 - 0.6]) pg.cyl(x, -6, z, 0.35, PIER.y - 0.5 + 6, 6, C('#5a4a3a'), MAT.WOOD, false);
+  for (const z of [PIER.z0, PIER.z1 - 0.15]) { pg.box(PIER.x0, PIER.y, z, PIER.x1, PIER.y + 1.1, z + 0.15, COL.white, MAT.WOOD); boxCol(PIER.x0, z - 0.1, PIER.x1, z + 0.25, 3); }
+  pg.box(PIER.x1 - 0.15, PIER.y, PIER.z0, PIER.x1, PIER.y + 1.1, PIER.z1, COL.white, MAT.WOOD); boxCol(PIER.x1 - 0.3, PIER.z0, PIER.x1 + 0.2, PIER.z1, 3);
+  // wider pier platform for ferris wheel
+  for (let x = PIER.x0 + 20; x < PIER.x1; x += 30) { addLamp(x, PIER.z0 + 0.6, 0, 1); addLamp(x + 15, PIER.z1 - 0.6, 0, -1); }
+  World.wheel = { x: 880, y: PIER.y + 29, z: 0, r: 26, a: 0 };
+  // ferris wheel supports (static A-frames, axle along x)
+  for (const s of [-1, 1]) {
+    const x = 880 + s * 2.2;
+    for (const lean of [-0.2, 0.2]) { const m = M4.create(); M4.translate(m, m, x, PIER.y + 29, 0); M4.rotX(m, m, lean); M4.translate(m, m, 0, -14.6, 0); pg.tm = m; pg.cbox(0, 0, 0, 0.7, 29.4, 0.7, COL.white, MAT.METAL); pg.tm = null; boxCol(x - 0.5, -Math.sin(lean) * 29 - 0.5, x + 0.5, -Math.sin(lean) * 29 + 0.5, 30); }
+  }
+  // QUAY: cranes, ship, export dock
+  const qg = (x) => gbAt(x, 680);
+  for (const x of (typeof isNY === 'function' && isNY() ? (CITY_ID === 'chi' ? [-520, -380, -100, 120, 300] : [-520, -380, -240, 90, 420]) : [-520, -380, -240, 120, 300])) {
+    const g = qg(x); const yc = C('#e8a020');
+    for (const dx of [-5, 5]) for (const dz of [-4, 4]) { g.box(x + dx - 0.6, 0.15, 690 + dz - 0.6, x + dx + 0.6, 34, 690 + dz + 0.6, yc, MAT.METAL); boxCol(x + dx - 0.6, 690 + dz - 0.6, x + dx + 0.6, 690 + dz + 0.6, 34); }
+    g.box(x - 6, 34, 682, x + 6, 37, 740, yc, MAT.METAL); g.box(x - 3, 37, 684, x + 3, 41, 692, C('#d8d8d8'), MAT.FACADE);
+    g.box(x - 1.5, 20, 718, x + 1.5, 34, 721, C('#303030'), MAT.METAL);
+  }
+  for (let x = -600; x < 600; x += 9) { if (Math.random() < 0.5 || inReserved(x + 3, 690) || inReserved(x - 3, 690)) continue; const st = randi(1, 4); const z = rand(660, 668); const g = qg(x); for (let s = 0; s < st; s++) g.box(x, 0.15 + s * 2.6, z, x + 6.1, 0.15 + (s + 1) * 2.6, z + 2.45, pick(PAL.cont), MAT.CORRUGATED); boxCol(x, z, x + 6.1, z + 2.45, st * 2.6); }
+  // bollards along quay edge
+  for (let x = -640; x < 640; x += 20) { if (typeof isNY === 'function' && isNY() && x > NY.RIV.x0 - 17 && x < NY.RIV.x1 + 17) continue; qg(x).cyl(x, 0.15, 703.5, 0.3, 0.7, 6, COL.dark, MAT.METAL, true); }
+  // cargo ship
+  const sg = gbAt(-60, 760);
+  sg.box(-260, -8, 724, 100, 9, 762, C('#8a2a24'), MAT.METAL); sg.box(-260, 9, 724, 100, 10, 762, C('#2a2a2e'), MAT.METAL);
+  sg.box(60, 10, 728, 95, 30, 758, COL.white, MAT.FACADE); sg.box(70, 30, 732, 90, 34, 754, COL.white, MAT.FACADE); sg.box(82, 34, 740, 86, 46, 746, C('#c83020'), MAT.METAL);
+  for (let x = -250; x < 50; x += 7) for (let z = 727; z < 758; z += 2.6) { const st = randi(1, 4); for (let s = 0; s < st; s++) sg.box(x, 10 + s * 2.6, z, x + 6.1, 10 + (s + 1) * 2.6, z + 2.45, pick(PAL.cont), MAT.CORRUGATED); }
+  // export dock
+  const ex = -150, ez = 684; const eg = gbAt(ex, ez);
+  eg.box(ex - 12, 0.16, ez - 9, ex + 12, 0.19, ez - 8.6, COL.yellow, MAT.MARKING); eg.box(ex - 12, 0.16, ez + 8.6, ex + 12, 0.19, ez + 9, COL.yellow, MAT.MARKING);
+  eg.box(ex - 12, 0.16, ez - 9, ex - 11.6, 0.19, ez + 9, COL.yellow, MAT.MARKING); eg.box(ex + 11.6, 0.16, ez - 9, ex + 12, 0.19, ez + 9, COL.yellow, MAT.MARKING);
+  for (let x = ex - 11; x < ex + 11; x += 2.2) eg.box(x, 0.16, ez - 0.2 + (x - ex) * 0, x + 1.1, 0.185, ez + 0.2, COL.yellow, MAT.MARKING);
+  billboard(ex, 0.15, ez - 11, 0, -1, 5, 10); boxCol(ex - 4.5, ez - 11.5, ex + 4.5, ez - 10.5, 6);
+  World.places.export = { x: ex, z: ez, name: 'Экспорт автомобилей', icon: 'E', col: '#ff9a2a', r: 9 };
+  // highway gantry signs on ring
+  const gantry = (x, z, vertical, slot, n) => {
+    const g = gbAt(x, z);
+    if (vertical) { g.box(x - 11.5, 0, z - 0.25, x - 11, 7.5, z + 0.25, COL.metal, MAT.METAL); g.box(x + 11, 0, z - 0.25, x + 11.5, 7.5, z + 0.25, COL.metal, MAT.METAL); g.box(x - 11.5, 7.5, z - 0.3, x + 11.5, 8, z + 0.3, COL.metal, MAT.METAL); signQuad(g, x + n * 5.5, 6.7, z + n * 0.35, 9, 2.25, 0, n, slot); }
+    else { g.box(x - 0.25, 0, z - 11.5, x + 0.25, 7.5, z - 11, COL.metal, MAT.METAL); g.box(x - 0.25, 0, z + 11, x + 0.25, 7.5, z + 11.5, COL.metal, MAT.METAL); g.box(x - 0.3, 7.5, z - 11.5, x + 0.3, 8, z + 11.5, COL.metal, MAT.METAL); signQuad(g, x + n * 0.35, 6.7, z - n * 5.5, 9, 2.25, n, 0, slot); }
+  };
+  gantry(640, -330, true, 19, 1); gantry(-640, 300, true, 18, -1); gantry(-300, -640, false, 18, -1); gantry(200, 640, false, 20, 1); gantry(640, 380, true, 20, -1);
+}
+
+function genStashes() {
+  const r = mulberry(777); const out = [];
+  const pts = [];
+  for (const B of World.blocks) if (B.d !== 'downtown') pts.push([B.lx0 + 2.5, B.lz0 + 2.5], [B.lx1 - 2.5, B.lz1 - 2.5]);
+  for (let k = 0; k < 25; k++) {
+    let p;
+    if (k < 4) p = [rand(690, 760), (k - 1.5) * 300];
+    else if (k === 4) p = [895, 0];
+    else p = pts[Math.floor(r() * pts.length)];
+    if (insideAnyCol(p[0], p[1], 0.8)) { p = [p[0] + 3, p[1] + 3]; }
+    out.push({ x: p[0], z: p[1], id: k, got: false });
+  }
+  World.stashes = out;
+}
+
+function generateWorld() {
+  { const c = Store.get('portSolara.city'); CITY_ID = c === 'ny' || c === 'chi' ? c : 'solara'; }
+  if (CITY_ID !== 'solara') nyProfile();
+  Math.random = (() => { const r = mulberry(CITY_ID === 'ny' ? 2027 : CITY_ID === 'chi' ? 3120 : 1337); return r; })();
+  buildTemplates();
+  genRoads();
+  for (let i = 0; i < 16; i++) for (let j = 0; j < 16; j++) genBlock(i, j);
+  genTrafficPoles();
+  genOutside();
+  genLifePlaces();
+  // New adult nightlife venue: a separate entrance beside the existing music club.
+  if (World.places.club) {
+    World.places.stripclub = { x: World.places.club.x + 14, z: World.places.club.z + 5, name: 'Стрип-клуб «Velvet Room»', icon: '👠', col: '#ff5aa8' };
+  }
+  genStashes();
+  if (typeof fixStashes === 'function') fixStashes();
+  Math.random = World._origRandom;
+  for (const c of World.chunks.values()) { if (c.gb.vc === 0) continue; c.mesh = M3.packMesh(c.gb); c.gb = null; }
+}
+World._origRandom = Math.random;
+
+// ---------- places for the life/career update ----------
+function gasStation(name, cx, cz, rot) {
+  // rot: 0 = road to the east (+x), 1 = road to the south (+z), 2 = road to the north (-z)
+  const gb = chunkGB(cx, cz);
+  const R = (dx, dz) => rot === 0 ? [cx + dx, cz + dz] : rot === 1 ? [cx - dz, cz + dx] : [cx + dz, cz - dx];
+  const box = (ax, ay, az, bx, by, bz, col, mat) => { const p = R(ax, az), q = R(bx, bz); gb.box(Math.min(p[0], q[0]), ay, Math.min(p[1], q[1]), Math.max(p[0], q[0]), by, Math.max(p[1], q[1]), col, mat); return [Math.min(p[0], q[0]), Math.min(p[1], q[1]), Math.max(p[0], q[0]), Math.max(p[1], q[1])]; };
+  const flatR = (ax, az, bx, bz, y, col, mat) => { const p = R(ax, az), q = R(bx, bz); gb.flat(Math.min(p[0], q[0]), Math.min(p[1], q[1]), Math.max(p[0], q[0]), Math.max(p[1], q[1]), y, col, mat); };
+  flatR(-14, -16, 18, 16, 0.17, C('#4a4b4e'), MAT.ASPHALT);
+  box(-7, 6.2, -9, 7, 6.8, 9, C('#f0f0f0'), MAT.PLAIN);
+  box(-7.05, 6.2, -9.05, 7.05, 6.5, 9.05, C('#e8302a'), MAT.NEON);
+  for (const [px, pz] of [[-5.5, -7.5], [5.5, -7.5], [-5.5, 7.5], [5.5, 7.5]]) { const p = R(px, pz); gb.cyl(p[0], 0.15, p[1], 0.25, 6.1, 8, C('#d8d8d8'), MAT.METAL, false); circCol(p[0], p[1], 0.3, 6, 'pole'); }
+  for (const pz of [-3.5, 3.5]) { const b = box(-0.6, 0.15, pz - 0.5, 0.6, 1.9, pz + 0.5, C('#e8302a'), MAT.PAINT); boxCol(b[0], b[1], b[2], b[3], 1.9); box(-0.62, 1.2, pz - 0.35, 0.62, 1.6, pz + 0.35, C('#202830'), MAT.GLASS); }
+  const sb = box(-14, 0.15, -8, -9, 4.2, 8, C('#e8e4dc'), MAT.SHOP); boxCol(sb[0], sb[1], sb[2], sb[3], 4.2);
+  const sp = R(-8.9, 0); const n = rot === 0 ? [1, 0] : rot === 1 ? [0, 1] : [0, -1];
+  signQuad(gb, sp[0], 5.2, sp[1], 7, 1.75, n[0], n[1], 33);
+  const pole = R(16, -14); gb.cyl(pole[0], 0.15, pole[1], 0.18, 9, 8, C('#888'), MAT.METAL, false); signQuad(gb, pole[0], 9.5, pole[1], 6, 1.5, n[0], n[1], 33);
+  World.gas.push({ x: cx, z: cz, name, r: 8 });
+}
+function genLifePlaces() {
+  World.gas = [];
+  // ---- motel «Закатные пальмы» (start / home) ----
+  const x0 = -690, x1 = -679, z0 = 60, z1 = 124, gb = chunkGB(-684, 92);
+  building(x0, z0, x1, z1, 6.6, C('#ecd2b4'), MAT.HOUSE, { noParapet: true, ac: false });
+  gb.box(x0 - 0.3, 6.6, z0 - 0.3, x1 + 2.3, 6.95, z1 + 0.3, C('#8a4a3a'), MAT.ROOF);
+  gb.box(x1, 3.2, z0, x1 + 1.9, 3.45, z1, C('#c8b090'), MAT.PLAIN);
+  gb.box(x1 + 1.8, 3.45, z0, x1 + 1.9, 4.45, z1, COL.white, MAT.METAL);
+  for (let z = z0; z <= z1; z += 8) { gb.box(x1 + 1.7, 0.15, z - 0.12, x1 + 1.9, 3.2, z + 0.12, COL.white, MAT.METAL); gb.box(x1 + 1.7, 3.45, z - 0.12, x1 + 1.9, 6.6, z + 0.12, COL.white, MAT.METAL); }
+  for (let i = 0; i < 8; i++) {
+    const z = z0 + 4 + i * 8;
+    for (const y of [0.15, 3.45]) { gb.box(x1, y, z - 0.55, x1 + 0.07, y + 2.15, z + 0.55, i === 6 && y < 1 ? C('#2a8a8a') : C('#2a5a6a'), MAT.WOOD); gb.box(x1, y + 1.0, z + 1.2, x1 + 0.05, y + 1.9, z + 2.8, C('#202830'), MAT.GLASS); }
+    gb.box(x1 + 0.02, 2.4, z - 0.2, x1 + 0.09, 2.6, z + 0.2, C('#ffd060'), MAT.NEON);
+  }
+  gb.flat(x1 + 1.9, z0 - 6, -651, z1 + 6, 0.17, C('#4a4b4e'), MAT.ASPHALT);
+  for (let z = z0; z < z1; z += 4) gb.box(-668, 0.175, z, -660, 0.185, z + 0.12, COL.white, MAT.MARKING);
+  // pool
+  gb.box(-688, 0.15, 128, -676, 0.5, 140, COL.white, MAT.PLAIN); gb.flat(-687.4, 128.6, -676.6, 139.4, 0.51, [1, 1, 1], MAT.POOL);
+  boxCol(-688, 128, -676, 140, 0.5);
+  stamp(TPL.umb[0], -672, 0.15, 134, 0); stamp(TPL.bench, -673, 0.15, 129, 0);
+  // sign
+  gb.cyl(-655, 0.15, 58, 0.25, 10, 8, C('#888'), MAT.METAL, false); circCol(-655, 58, 0.3, 10, 'pole');
+  signQuad(gb, -655, 10.6, 58, 9, 2.25, 1, 0, 38); signQuad(gb, -655, 8.4, 58, 5, 1.25, 1, 0, 26);
+  for (const z of [52, 146]) for (const x of [-695, -665]) treeAt(x, z + (z > 100 ? 0 : 0), 'palm');
+  World.places.motel = { x: x1 + 1.5, z: z0 + 4 + 6 * 8, name: 'Мотель «Закатные пальмы» · номер 7', icon: '⌂', col: '#ffb04a' };
+  World.homeSpawn = { x: x1 + 1.6, z: z0 + 4 + 6 * 8 - 1.5, h: PI / 2 };
+  World.homeCar = { x: -663, z: 112, h: -PI / 2 };
+  // ---- gas stations ----
+  gasStation('Заправка «Запад»', -670, -32, 0);
+  gasStation('Заправка «Север»', 121, -677, 1);
+  gasStation('Заправка «Порт»', 441, 680, 2);
+  // ---- Atlantic Logistics (port) ----
+  const ag = chunkGB(40, 690);
+  building(10, 676, 70, 702, 12, C('#3a5a7a'), MAT.CORRUGATED, { noParapet: true, ac: false });
+  ag.gable(10, 676, 70, 702, 12, 1.2, C('#2a4a6a'), MAT.ROOF, 0.3);
+  signQuad(ag, 40, 9.5, 675.8, 16, 4, 0, -1, 34);
+  ag.box(34, 0.15, 675.85, 46, 5.5, 676, C('#5a6066'), MAT.CORRUGATED);
+  ag.box(46.5, 1.3, 675.8, 47.3, 2.1, 675.95, C('#30ff70'), MAT.NEON);
+  World.places.atlantic = { x: 40, z: 672, name: 'Atlantic Logistics', icon: 'AL', col: '#4a9aff' };
+  World.guardRoute = [[6, 670], [40, 667], [74, 670], [74, 692], [6, 692], [40, 672]];
+  // ---- storage lockers ----
+  const lg = chunkGB(540, 688);
+  building(515, 678, 565, 700, 4.5, C('#d8c070'), MAT.FACADE, { noParapet: true, ac: false });
+  for (let x = 518; x < 562; x += 4.5) lg.box(x, 0.15, 677.85, x + 3.4, 3.2, 678, C('#c06a2a'), MAT.CORRUGATED);
+  signQuad(lg, 540, 5.6, 677.8, 10, 2.5, 0, -1, 36);
+  World.places.lockers = { x: 540.5, z: 675.5, name: 'Ячейки 24/7' };
+}
+
+// ================= FRAME RENDERING =================
+const Batches = {};
+let PB_alpha, PB_add, LB, RainBuf, WaterMesh, GlowCyl;
+function initRenderResources() {
+  const box = new GB(); box.cbox(0, 0, 0, 1, 1, 1, [1, 1, 1], 0); Batches.box = new IBatch(box, 16000);
+  const cyl = new GB(); cyl.cyl(0, -0.5, 0, 0.5, 1, 14, [1, 1, 1], 0, true); Batches.cyl = new IBatch(cyl, 9000);
+  const sph = new GB(); sph.sphere(0, 0, 0, 0.5, 0.5, 0.5, [1, 1, 1], 0, 10, 7); Batches.sph = new IBatch(sph, 9000);
+  PB_alpha = new PointBuf(6000, false); PB_add = new PointBuf(6000, false); LB = new PointBuf(4000, true);
+  RainBuf = makeRainBuf(9000);
+  WaterMesh = makeWaterMesh(LAND);
+  const g = new GB(); g.cyl(0, 0, 0, 1, 1, 24, [1, 1, 1], 0, false); GlowCyl = makeMesh(g);
+}
+const _tm = M4.create(), _tv = [0, 0, 0];
+function setCamera(ex, ey, ez, tx, ty, tz, fov) {
+  const R = Render;
+  R.camPos[0] = ex; R.camPos[1] = ey; R.camPos[2] = ez; R.fov = fov;
+  M4.lookAt(R.view, ex, ey, ez, tx, ty, tz, 0, 1, 0);
+  M4.persp(R.proj, fov, R.W / R.H, 0.15, 2600);
+  M4.mul(R.vp, R.proj, R.view);
+  M4.invert(R.ivp, R.vp);
+  frustumPlanes(R.vp, R.planes);
+}
+const _lv = M4.create(), _lpj = M4.create();
+function computeShadow(cx, cy, cz) {
+  const R = Render, L = R.env.lightDir, rng = R.shadowRange;
+  const up = Math.abs(L[1]) > 0.98 ? [0, 0, 1] : [0, 1, 0];
+  M4.lookAt(_lv, L[0] * 1000, L[1] * 1000, L[2] * 1000, 0, 0, 0, up[0], up[1], up[2]);
+  M4.tp(_lv, cx, cy, cz, _tv);
+  const texel = 2 * rng / R.shadowSize;
+  const px = Math.round(_tv[0] / texel) * texel, py = Math.round(_tv[1] / texel) * texel, d0 = -_tv[2];
+  M4.ortho(_lpj, px - rng, px + rng, py - rng, py + rng, d0 - 700, d0 + 500);
+  M4.mul(R.shadowVP, _lpj, _lv);
+  R.shadowCenter = [cx, cz];
+}
+
+// scene: { cars:[{mesh, m, tint, obj}], extra: fn(prog) }
+function renderFrame(scene) {
+  const gl = Render.gl, P = Render.P, R = Render;
+  R.stats.draws = 0;
+  const chunks = World.chunks;
+  // ---------- shadow pass ----------
+  if (R.shadowActive) {
+    gl.bindFramebuffer(gl.FRAMEBUFFER, R.shadowFBO); gl.viewport(0, 0, R.shadowSize, R.shadowSize);
+    gl.clear(gl.DEPTH_BUFFER_BIT); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(2.5, 6);
+    gl.useProgram(P.shadow.p); gl.uniformMatrix4fv(P.shadow.u.u_vp, false, R.shadowVP); gl.uniformMatrix4fv(P.shadow.u.u_model, false, IDENT);
+    const sc = R.shadowCenter, rr = R.shadowRange + 140;
+    for (const c of chunks.values()) {
+      if (!c.mesh) continue; const b = c.mesh.bounds;
+      if (sc[0] < b[0] - rr || sc[0] > b[3] + rr || sc[1] < b[2] - rr || sc[1] > b[5] + rr) continue;
+      gl.bindVertexArray(c.mesh.vao); gl.drawElements(gl.TRIANGLES, c.mesh.count, gl.UNSIGNED_INT, 0); R.stats.draws++;
+    }
+    for (const car of scene.cars) { if (!car.shadow) continue; gl.uniformMatrix4fv(P.shadow.u.u_model, false, car.m); gl.bindVertexArray(car.mesh.vao); gl.drawElements(gl.TRIANGLES, car.mesh.count, gl.UNSIGNED_INT, 0); }
+    gl.useProgram(P.shadowI.p); gl.uniformMatrix4fv(P.shadowI.u.u_vp, false, R.shadowVP);
+    Batches.box.draw(); Batches.cyl.draw(); Batches.sph.draw();
+    gl.disable(gl.POLYGON_OFFSET_FILL);
+  }
+  // ---------- main ----------
+  postBegin();
+  gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  // sky
+  gl.disable(gl.DEPTH_TEST); gl.depthMask(false);
+  gl.useProgram(P.sky.p); setEnvUniforms(P.sky); gl.uniformMatrix4fv(P.sky.u.u_ivp, false, R.ivp);
+  gl.bindVertexArray(R.emptyVAO); gl.drawArrays(gl.TRIANGLES, 0, 3);
+  gl.enable(gl.DEPTH_TEST); gl.depthMask(true);
+  // static
+  gl.useProgram(P.main.p); setLitUniforms(P.main);
+  const cx = R.camPos[0], cz = R.camPos[2], maxD = R.drawDist || 1400;
+  for (const c of chunks.values()) {
+    if (!c.mesh) continue; const b = c.mesh.bounds;
+    const dx = Math.max(b[0] - cx, 0, cx - b[3]), dz = Math.max(b[2] - cz, 0, cz - b[5]);
+    if (dx * dx + dz * dz > maxD * maxD) continue;
+    if (!aabbVisible(R.planes, b)) continue;
+    gl.bindVertexArray(c.mesh.vao); gl.drawElements(gl.TRIANGLES, c.mesh.count, gl.UNSIGNED_INT, 0); R.stats.draws++;
+  }
+  // cars
+  const u = P.main.u;
+  for (const car of scene.cars) {
+    gl.uniformMatrix4fv(u.u_model, false, car.m); gl.uniform3fv(u.u_tint, car.tint); gl.uniform4fv(u.u_obj, car.obj); gl.uniform1f(u.u_dmg, car.dmg || 0);
+    gl.bindVertexArray(car.mesh.vao); gl.drawElements(gl.TRIANGLES, car.mesh.count, gl.UNSIGNED_INT, 0); R.stats.draws++;
+  }
+  gl.uniform3f(u.u_tint, 1, 1, 1); gl.uniform4f(u.u_obj, 0, 0, 0, 0); gl.uniform1f(u.u_dmg, 0); gl.uniformMatrix4fv(u.u_model, false, IDENT);
+  // instanced
+  gl.useProgram(P.mainI.p); setLitUniforms(P.mainI);
+  Batches.box.draw(); Batches.cyl.draw(); Batches.sph.draw();
+  // water
+  gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+  gl.useProgram(P.water.p); setEnvUniforms(P.water);
+  gl.uniform4f(P.water.u.u_land, LAND.minX, LAND.minZ, LAND.maxX, LAND.maxZ); gl.uniform1f(P.water.u.u_wave, R.env.wave);
+  { const ny = typeof isNY === 'function' && isNY(), u = P.water.u; gl.uniform2f(u.u_river, ny ? NY.RIV.x0 : 0, ny ? NY.RIV.x1 : 0); const pd = ny && NY.ponds[0]; gl.uniform4f(u.u_pond, pd ? pd.x : 0, pd ? pd.z : 0, pd ? pd.rx : 0, pd ? pd.rz : 0);
+    if (u['u_pit[0]'] || u.u_pit) { const a = new Float32Array(12).fill(0); if (ny) { const r = NY.discard || []; for (let i = 0; i < Math.min(3, r.length); i++) a.set(r[i], i * 4); } gl.uniform4fv(u['u_pit[0]'] || u.u_pit, a); } }
+  gl.bindVertexArray(WaterMesh.vao); gl.drawElements(gl.TRIANGLES, WaterMesh.count, gl.UNSIGNED_INT, 0);
+  gl.depthMask(false);
+  // glow markers (additive)
+  if (scene.glows && scene.glows.length) {
+    gl.blendFunc(gl.ONE, gl.ONE); gl.disable(gl.CULL_FACE);
+    gl.useProgram(P.glow.p); setEnvUniforms(P.glow);
+    gl.bindVertexArray(GlowCyl.vao);
+    for (const g of scene.glows) {
+      M4.identity(_tm); M4.translate(_tm, _tm, g.x, g.y, g.z); M4.scale(_tm, _tm, g.r, g.h, g.r);
+      gl.uniformMatrix4fv(P.glow.u.u_model, false, _tm); gl.uniform4fv(P.glow.u.u_color, g.c);
+      gl.drawElements(gl.TRIANGLES, GlowCyl.count, gl.UNSIGNED_INT, 0);
+    }
+    gl.enable(gl.CULL_FACE);
+  }
+  // alpha particles
+  gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+  const ph = R.H / (2 * Math.tan(R.fov / 2));
+  gl.useProgram(P.part.p); setEnvUniforms(P.part); gl.uniform1f(P.part.u.u_ph, ph); gl.uniform1f(P.part.u.u_add, 0);
+  PB_alpha.flush(); PB_alpha.draw();
+  // rain
+  if (R.env.rain > 0.01) {
+    gl.useProgram(P.rain.p); setEnvUniforms(P.rain);
+    gl.uniform3f(P.rain.u.u_wind, R.env.wind[0], 0, R.env.wind[1]); gl.uniform1f(P.rain.u.u_int, R.env.rain);
+    const lv = 0.25 + R.env.lightCol[1] * 0.12 + R.env.flash * 0.6; gl.uniform3f(P.rain.u.u_rc, lv * 0.8, lv * 0.85, lv);
+    gl.bindVertexArray(RainBuf.vao); gl.drawArrays(gl.LINES, 0, RainBuf.count);
+  }
+  if ((R.env.snowFall || 0) > 0.01) {
+    gl.useProgram(P.snow.p); setEnvUniforms(P.snow);
+    gl.uniform3f(P.snow.u.u_wind, R.env.wind[0], 0, R.env.wind[1]); gl.uniform1f(P.snow.u.u_int, R.env.snowFall); gl.uniform1f(P.snow.u.u_ph, ph);
+    const lv = 0.55 + R.env.lightCol[1] * 0.18 + R.env.flash * 0.5; gl.uniform3f(P.snow.u.u_rc, lv * 0.95, lv * 0.97, lv);
+    gl.bindVertexArray(RainBuf.vao); gl.drawArrays(gl.POINTS, 0, Math.floor(RainBuf.count * (G.gfx && G.gfx.parts === 0 ? 0.5 : 1)));
+  }
+  // additive
+  gl.blendFunc(gl.ONE, gl.ONE);
+  gl.useProgram(P.line.p); gl.uniformMatrix4fv(P.line.u.u_vp, false, R.vp); LB.flush(); LB.draw();
+  gl.useProgram(P.part.p); gl.uniform1f(P.part.u.u_add, 1); PB_add.flush(); PB_add.draw();
+  gl.depthMask(true); gl.disable(gl.BLEND);
+  gl.bindVertexArray(null);
+  postEnd();
+}
+
+// ================= TIME OF DAY & WEATHER =================
+const WEATHERS = {
+  clear: { cloud: 0.06, fog: 0.0006, rain: 0, storm: 0, wave: 0.8, wind: 0.5, name: 'Ясно', icon: '☀' },
+  cloudy: { cloud: 0.6, fog: 0.0014, rain: 0, storm: 0, wave: 1.0, wind: 1, name: 'Облачно', icon: '☁' },
+  fog: { cloud: 0.5, fog: 0.0085, rain: 0, storm: 0, wave: 0.4, wind: 0.2, name: 'Туман', icon: '🌫' },
+  rain: { cloud: 0.88, fog: 0.003, rain: 0.65, storm: 0, wave: 1.4, wind: 2, name: 'Дождь', icon: '🌧' },
+  storm: { cloud: 1.0, fog: 0.0038, rain: 1.0, storm: 1, wave: 2.3, wind: 5, name: 'Гроза', icon: '⛈' },
+  lightsnow: { cloud: 0.62, fog: 0.0019, rain: 0, storm: 0, wave: 0.6, wind: 0.7, snow: 0.45, name: 'Лёгкий снег', icon: '🌨' },
+  snow: { cloud: 0.9, fog: 0.0034, rain: 0, storm: 0, wave: 0.8, wind: 1.6, snow: 1, name: 'Снегопад', icon: '❄' },
+};
+for (const k in WEATHERS) if (WEATHERS[k].snow === undefined) WEATHERS[k].snow = 0;
+const Env = {
+  time: 17.2, scale: 1.0, weather: 'clear', auto: true, nextChange: 0,
+  cur: Object.assign({}, WEATHERS.clear), wet: 0, snowCover: 0, flash: 0, boltT: 8, bolts: [],
+  r: { sunDir: new Float32Array(3), sunCol: new Float32Array(3), moonDir: new Float32Array(3), lightDir: new Float32Array(3), lightCol: new Float32Array(3), ambSky: new Float32Array(3), ambGnd: new Float32Array(3), zenith: new Float32Array(3), horizon: new Float32Array(3), fogCol: new Float32Array(3), fogDen: 0.001, night: 0, cloud: 0, time: 0, flash: 0, exposure: 1, wet: 0, rain: 0, wind: [0, 0], wave: 1 },
+};
+function setWeather(w, instant) {
+  Env.weather = w; if (instant) Object.assign(Env.cur, WEATHERS[w]);
+}
+const mix3 = (o, a, b, t) => { o[0] = a[0] + (b[0] - a[0]) * t; o[1] = a[1] + (b[1] - a[1]) * t; o[2] = a[2] + (b[2] - a[2]) * t; return o; };
+const _c1 = [0, 0, 0], _c2 = [0, 0, 0], _c3 = [0, 0, 0];
+function updateEnv(dt, gameT) {
+  Env.time = (Env.time + dt * Env.scale / 60) % 24;
+  // weather transitions
+  if (Env.auto) {
+    Env.nextChange -= dt * Env.scale / 60;
+    if (Env.nextChange <= 0) {
+      const r = Math.random(); Env.weather = r < 0.42 ? 'clear' : r < 0.66 ? 'cloudy' : r < 0.8 ? 'rain' : r < 0.9 ? 'storm' : 'fog';
+      if (typeof CITY_ID !== 'undefined' && CITY_ID === 'ny' && Math.random() < 0.35) Env.weather = Math.random() < 0.5 ? 'lightsnow' : 'snow';
+      if (typeof CITY_ID !== 'undefined' && CITY_ID === 'chi') { const r = Math.random(); Env.weather = r < 0.28 ? 'snow' : r < 0.45 ? 'lightsnow' : r < 0.62 ? 'rain' : r < 0.74 ? 'fog' : r < 0.84 ? 'storm' : 'cloudy'; if (!WEATHERS[Env.weather]) Env.weather = 'clear'; }
+      Env.nextChange = rand(2.5, 5);
+    }
+  }
+  const tg = WEATHERS[Env.weather], k = 1 - Math.exp(-dt * 0.08);
+  for (const key of ['cloud', 'fog', 'rain', 'storm', 'wave', 'wind', 'snow']) Env.cur[key] += ((tg[key] || 0) - (Env.cur[key] || 0)) * k;
+  const w = Env.cur;
+  Env.wet = w.rain > 0.15 ? Math.min(1, Env.wet + dt * 0.05) : Math.max(0, Env.wet - dt * 0.006);
+  Env.snowCover = w.snow > 0.15 ? Math.min(1, Env.snowCover + dt * 0.012 * w.snow) : Math.max(0, Env.snowCover - dt * (w.rain > 0.2 ? 0.02 : 0.0025));
+  if (w.snow > 0.15) Env.wet = Math.max(Env.wet, Env.snowCover * 0.35);
+  // sun
+  const h = ((Env.time - 6) % 24 + 24) % 24;
+  const phi = h < 14 ? PI * h / 14 : PI + PI * (h - 14) / 10;
+  const R = Env.r;
+  let sx = Math.cos(phi), sy = Math.sin(phi), sz = 0.32; let l = Math.hypot(sx, sy, sz); R.sunDir[0] = sx / l; R.sunDir[1] = sy / l; R.sunDir[2] = sz / l;
+  R.moonDir[0] = -R.sunDir[0]; R.moonDir[1] = -R.sunDir[1] * 0.9 + 0.1; R.moonDir[2] = -0.25; l = Math.hypot(R.moonDir[0], R.moonDir[1], R.moonDir[2]); for (let i = 0; i < 3; i++) R.moonDir[i] /= l;
+  const el = R.sunDir[1];
+  const day = smoothstep(-0.1, 0.18, el), night = 1 - smoothstep(-0.18, 0.06, el);
+  const sset = (1 - smoothstep(0.02, 0.4, el)) * smoothstep(-0.16, 0.0, el);
+  const cl = w.cloud;
+  // sun color
+  mix3(_c1, [1.0, 0.9, 0.76], [1.0, 0.42, 0.14], 1 - smoothstep(0.05, 0.45, el));
+  const sunI = day * 2.7 * (1 - cl * 0.78);
+  R.sunCol[0] = _c1[0] * sunI; R.sunCol[1] = _c1[1] * sunI; R.sunCol[2] = _c1[2] * sunI;
+  // sky colors
+  mix3(_c1, [0.004, 0.008, 0.022], [0.06, 0.19, 0.55], day); mix3(_c1, _c1, [0.16, 0.16, 0.36], sset * 0.7);
+  mix3(R.zenith, _c1, [0.24 * (0.12 + day), 0.26 * (0.12 + day), 0.29 * (0.12 + day)], cl * 0.85);
+  mix3(_c2, [0.018, 0.026, 0.055], [0.48, 0.64, 0.86], day); mix3(_c2, _c2, [1.0, 0.48, 0.22], sset * 0.85);
+  mix3(R.horizon, _c2, [0.42 * (0.08 + day), 0.44 * (0.08 + day), 0.47 * (0.08 + day)], cl * 0.8);
+  // light used for shading
+  if (el > -0.06) { R.lightDir.set(R.sunDir); if (R.lightDir[1] < 0.06) { R.lightDir[1] = 0.06; } l = Math.hypot(R.lightDir[0], R.lightDir[1], R.lightDir[2]); for (let i = 0; i < 3; i++) R.lightDir[i] /= l; R.lightCol.set(R.sunCol); }
+  else { R.lightDir.set(R.moonDir); const mi = smoothstep(-0.06, -0.25, el) * 0.24 * (1 - cl * 0.75); R.lightCol[0] = 0.5 * mi; R.lightCol[1] = 0.62 * mi; R.lightCol[2] = 1.0 * mi; }
+  mix3(_c3, [0.016, 0.024, 0.048], [0.22, 0.29, 0.44], day); mix3(_c3, _c3, [0.42, 0.3, 0.3], sset * 0.6);
+  mix3(R.ambSky, _c3, [0.3 * (0.15 + day), 0.32 * (0.15 + day), 0.36 * (0.15 + day)], cl * 0.7);
+  mix3(R.ambGnd, [0.02, 0.02, 0.025], [0.15, 0.13, 0.1], day);
+  // flash (lightning)
+  Env.flash *= Math.exp(-dt * 7);
+  if (w.storm > 0.5) {
+    Env.boltT -= dt;
+    if (Env.boltT <= 0) { Env.boltT = rand(3, 11); triggerLightning(); }
+  }
+  for (let i = 0; i < 3; i++) { R.ambSky[i] += Env.flash * 0.9; R.lightCol[i] += 0; }
+  // fog
+  mix3(R.fogCol, R.horizon, [R.horizon[0] * 0.9 + 0.02 * day, R.horizon[1] * 0.92 + 0.02 * day, R.horizon[2] * 0.95 + 0.02 * day], 0.5);
+  if (w.fog > 0.004) mix3(R.fogCol, R.fogCol, [0.45 * (0.1 + day * 0.9), 0.48 * (0.1 + day * 0.9), 0.5 * (0.12 + day * 0.88)], smoothstep(0.003, 0.008, w.fog));
+  R.fogDen = w.fog + night * 0.0004;
+  R.night = night; R.cloud = cl; R.time = gameT; R.flash = Env.flash;
+  R.exposure = lerp(0.92, 1.6, night) * (1 + cl * 0.3 * day);
+  R.wet = Env.wet; R.rain = w.rain; R.wave = w.wave; R.snow = Env.snowCover; R.snowFall = w.snow || 0;
+  R.wind[0] = w.wind * 0.8; R.wind[1] = w.wind * 0.35;
+  Render.env = R;
+}
+function triggerLightning() {
+  Env.flash = 1.0;
+  const a = rand(0, TAU), d = rand(300, 900);
+  const cx = Render.camPos[0] + Math.cos(a) * d, cz = Render.camPos[2] + Math.sin(a) * d;
+  const pts = []; let x = cx, y = 420, z = cz;
+  while (y > 0) { pts.push([x, y, z]); x += rand(-25, 25); z += rand(-25, 25); y -= rand(15, 45); }
+  pts.push([x, 0, z]);
+  Env.bolts.push({ pts, t: 0.25 });
+  if (typeof Audio_ !== 'undefined') setTimeout(() => Audio_.thunder(d), d / 340 * 1000 * 0.6);
+}
+
+// ================= CHARACTERS =================
+const SKINS = ['#f3cfb0', '#e3b08c', '#c98d64', '#a46c48', '#7c4c32', '#5a3624'].map(hex);
+const HAIR_COLS = ['#16110d', '#3a2414', '#6a4424', '#a87a44', '#dcc080', '#b8442a', '#e6e6e6', '#2a4aa8', '#d0408c', '#30a070'].map(hex);
+const CLOTH = ['#f2f2f2', '#1c1c1e', '#c8242a', '#2a4ab0', '#2a8a4a', '#f2c230', '#e86a1a', '#7a2a9a', '#2ac0c8', '#ff6aa8', '#7a5a3a', '#4a5a6a', '#c8b48a', '#3a6a3a', '#8a1a2a', '#1a2a4a'].map(hex);
+const HAIR_STYLES = ['short', 'buzz', 'long', 'ponytail', 'mohawk', 'afro', 'bald'];
+const HAIR_NAMES = { short: 'Короткая', buzz: 'Ёжик', long: 'Длинные', ponytail: 'Хвост', mohawk: 'Ирокез', afro: 'Афро', bald: 'Лысый' };
+const TOPS = ['tshirt', 'tank', 'shirt', 'jacket', 'hoodie', 'suit', 'hawaii'];
+const TOP_NAMES = { tshirt: 'Футболка', tank: 'Майка', shirt: 'Рубашка', jacket: 'Куртка', hoodie: 'Худи', suit: 'Костюм', hawaii: 'Гавайская рубашка' };
+const BOTTOMS = ['jeans', 'shorts', 'pants'];
+const BOT_NAMES = { jeans: 'Джинсы', shorts: 'Шорты', pants: 'Брюки' };
+const HATS = ['none', 'cap', 'beanie', 'fedora', 'bandana'];
+const HAT_NAMES = { none: 'Нет', cap: 'Кепка', beanie: 'Шапка', fedora: 'Шляпа', police: 'Фуражка', bandana: 'Бандана', mask: 'Маска' };
+const GLASSES = ['none', 'sun', 'visor'];
+const GLASS_NAMES = { none: 'Нет', sun: 'Солнцезащитные', visor: 'Спортивные' };
+
+function randomAppearance(kind) {
+  const f = Math.random() < 0.45;
+  const a = {
+    body: f ? 'f' : 'm', skin: randi(0, 5), eyeCol: randi(0, 3), hair: f ? pick(['long', 'ponytail', 'long', 'afro', 'short']) : pick(['short', 'buzz', 'bald', 'short', 'mohawk', 'afro']),
+    hairCol: randi(0, 6), top: pick(TOPS), topCol: randi(0, 15), bottom: pick(BOTTOMS), botCol: randi(0, 15), shoes: randi(0, 15),
+    hat: Math.random() < 0.2 ? pick(['cap', 'beanie', 'fedora']) : 'none', hatCol: randi(0, 15), glasses: Math.random() < 0.15 ? 'sun' : 'none', scale: rand(0.92, 1.06),
+  };
+  if (kind === 'beach') { a.top = 'tank'; a.bottom = 'shorts'; a.glasses = Math.random() < 0.5 ? 'sun' : 'none'; a.topCol = pick([0, 5, 8, 9, 6]); }
+  if (kind === 'cop') { Object.assign(a, { top: 'shirt', topCol: 15, bottom: 'pants', botCol: 15, shoes: 1, hat: 'police', hatCol: 15, glasses: Math.random() < 0.3 ? 'sun' : 'none' }); }
+  if (kind === 'swat') { Object.assign(a, { top: 'jacket', topCol: 1, bottom: 'pants', botCol: 1, shoes: 1, hat: 'police', hatCol: 1, glasses: 'visor' }); }
+  return a;
+}
+const HERO_DEFAULT = { body: 'm', skin: 2, eyeCol: 1, hair: 'short', hairCol: 0, top: 'shirt', topCol: 9, bottom: 'jeans', botCol: 15, shoes: 0, hat: 'none', hatCol: 1, glasses: 'sun', scale: 1.0 };
+const HERO_JASON = { ...HERO_DEFAULT };
+const HERO_LUCIA = { body: 'f', skin: 2, eyeCol: 0, hair: 'long', hairCol: 1, top: 'jacket', topCol: 2, bottom: 'pants', botCol: 1, shoes: 1, hat: 'none', hatCol: 1, glasses: 'none', scale: 1.0 };
+
+// pose blending
+function makePose() { return { hip: 0.95, lean: 0, twist: 0, tL: 0, kL: 0, tR: 0, kR: 0, sL: 0, szL: 0.08, eL: -0.15, sR: 0, szR: 0.08, eR: -0.15, head: 0, headY: 0, spread: 0 }; }
+function blendPose(o, p, t) { for (const k in p) o[k] += (p[k] - o[k]) * t; return o; }
+
+const _M = [], _T = M4.create();
+for (let i = 0; i < 10; i++) _M.push(M4.create());
+function bx(par, x, y, z, w, h, d, col, mat) { M4.translate(_T, par, x, y, z); M4.scale(_T, _T, w, h, d); Batches.box.pushC(_T, col, mat); }
+// rounded body parts: elliptic cylinders + ellipsoids (true volumetric characters)
+function cyl3(par, x, y, z, w, h, d, col, mat) { M4.translate(_T, par, x, y, z); M4.scale(_T, _T, w, h, d); Batches.cyl.pushC(_T, col, mat); }
+function ell3(par, x, y, z, w, h, d, col, mat) { M4.translate(_T, par, x, y, z); M4.scale(_T, _T, w, h, d); Batches.sph.pushC(_T, col, mat); }
+const DARK = hex('#151517'), GUNC = hex('#2a2b2e'), PHONE = hex('#202430');
+// Cached facial palette: avoid allocating colour vectors inside the per-frame character renderer.
+const HUMAN_EYES = [hex('#547b69'), hex('#6b5038'), hex('#4d6c91'), hex('#25201b')];
+const HUMAN_EYE_WHITE = hex('#e8e3d9'), HUMAN_LIP = hex('#80534a'), HUMAN_LIP_F = hex('#9b5e59');
+const HUMAN_EAR_INNER = hex('#9b6b59'), HUMAN_NOSE_SHADE = hex('#754b40'), HUMAN_CHIN = hex('#d0a087'), HUMAN_LIP_LOW = hex('#a66d63');
+
+// draw a character. ch: {x,y,z,heading, pose, app, root (optional extra rotation fn), weapon, lod}
+function drawChar(ch) {
+  const A = ch.app, P = ch.pose, s = A.scale || 1, fem = A.body === 'f';
+  const skin = SKINS[A.skin], top = CLOTH[A.topCol], bot = CLOTH[A.botCol], shoe = CLOTH[A.shoes], hairc = HAIR_COLS[A.hairCol];
+  const lod = ch.lod || 0;
+  const R0 = _M[0];
+  M4.identity(R0); M4.translate(R0, R0, ch.x, ch.y, ch.z); M4.rotY(R0, R0, ch.heading);
+  if (ch.rootRX) { M4.translate(R0, R0, 0, ch.rootY || 0, 0); M4.rotX(R0, R0, ch.rootRX); }
+  if (ch.rootRZ) M4.rotZ(R0, R0, ch.rootRZ);
+  if (s !== 1) M4.scale(R0, R0, s, s, s);
+  const Pv = _M[1]; M4.translate(Pv, R0, 0, P.hip, 0);
+  ell3(Pv, 0, 0.0, 0, fem ? 0.37 : 0.35, 0.24, 0.23, bot, MAT.CLOTH);
+  // legs
+  const shorts = A.bottom === 'shorts';
+  for (const side of [1, -1]) {
+    const H = _M[2]; M4.translate(H, Pv, side * 0.095, -0.04, 0); M4.rotX(H, H, side > 0 ? P.tL : P.tR); M4.rotZ(H, H, side * P.spread);
+    cyl3(H, 0, -0.22, 0, 0.16, 0.46, 0.17, bot, MAT.CLOTH); if (lod < 2) ell3(H, 0, -0.44, 0, 0.15, 0.13, 0.16, bot, MAT.CLOTH);
+    const K = _M[3]; M4.translate(K, H, 0, -0.44, 0); M4.rotX(K, K, side > 0 ? P.kL : P.kR);
+    cyl3(K, 0, -0.21, 0, 0.13, 0.44, 0.145, shorts ? skin : bot, shorts ? MAT.SKIN : MAT.CLOTH);
+    if (lod < 2) { ell3(K, 0, -0.44, 0.06, 0.13, 0.1, 0.28, shoe, MAT.CLOTH); bx(K, 0, -0.475, 0.05, 0.125, 0.03, 0.26, DARK, MAT.TIRE); }
+  }
+  // torso
+  const Tm = _M[4]; M4.translate(Tm, Pv, 0, 0.07, 0); M4.rotX(Tm, Tm, P.lean); M4.rotY(Tm, Tm, P.twist);
+  const tw = fem ? 0.35 : 0.41, big = A.top === 'jacket' || A.top === 'hoodie' || A.top === 'suit' ? 0.03 : 0;
+  cyl3(Tm, 0, 0.26, 0, tw + big, 0.5, 0.25 + big, top, MAT.CLOTH); ell3(Tm, 0, 0.5, 0, tw + big + 0.02, 0.2, 0.25 + big, top, MAT.CLOTH); ell3(Tm, 0, 0.04, 0, tw + big - 0.02, 0.14, 0.23 + big, top, MAT.CLOTH);
+  if (A.top === 'jacket' && lod < 1) bx(Tm, 0, 0.3, 0.13, 0.12, 0.5, 0.01, CLOTH[0], MAT.CLOTH);
+  if (A.top === 'hoodie' && lod < 1) bx(Tm, 0, 0.58, -0.1, 0.26, 0.14, 0.08, top, MAT.CLOTH);
+  if (A.top === 'suit' && lod < 1) { bx(Tm, 0, 0.38, 0.13, 0.11, 0.36, 0.01, CLOTH[0], MAT.CLOTH); bx(Tm, 0, 0.37, 0.137, 0.035, 0.32, 0.01, A.topCol === 2 ? DARK : CLOTH[2], MAT.CLOTH); }
+  if (A.top === 'hawaii' && lod < 1) { for (const [x, y, c] of [[0.11, 0.42, 9], [-0.12, 0.26, 5], [0.05, 0.12, 0], [-0.06, 0.47, 8], [0.13, 0.2, 6]]) bx(Tm, x, y, 0.121, 0.075, 0.075, 0.01, CLOTH[c], MAT.CLOTH); }
+  if (A.acc === 'chain' && lod < 1) { bx(Tm, 0, 0.52, 0.122, 0.17, 0.025, 0.01, hex('#e8c040'), MAT.METAL); bx(Tm, 0, 0.45, 0.124, 0.04, 0.05, 0.01, hex('#e8c040'), MAT.METAL); }
+  if (A.acc === 'backpack' && lod < 2) bx(Tm, 0, 0.3, -0.19, 0.3, 0.4, 0.13, CLOTH[A.hatCol] || DARK, MAT.CLOTH);
+  // Neck and shoulder transitions make the torso read less like a single primitive.
+  cyl3(Tm, 0, 0.6, 0, 0.1, 0.1, 0.1, skin, MAT.SKIN);
+  for (const side of [-1, 1]) {
+    ell3(Tm, side * (tw * 0.78), 0.48, 0, 0.15, 0.16, 0.16, top, MAT.CLOTH);
+    if (A.top === 'tshirt' || A.top === 'tank') ell3(Tm, side * (tw * 0.76), 0.19, 0.015, 0.105, 0.2, 0.115, top, MAT.CLOTH);
+  }
+  // head
+  const Hd = _M[5]; M4.translate(Hd, Tm, 0, 0.63, 0); M4.rotX(Hd, Hd, P.head); M4.rotY(Hd, Hd, P.headY);
+  // More human head silhouette: jaw, cheek planes and a softer chin.
+  ell3(Hd, 0, 0.125, 0.01, 0.215, 0.27, 0.24, skin, MAT.SKIN);
+  if (lod < 1) {
+    const eyeWhite = HUMAN_EYE_WHITE, iris = A.eyeCol !== undefined ? HUMAN_EYES[A.eyeCol % 4] : HUMAN_EYES[3];
+    const lip = fem ? HUMAN_LIP_F : HUMAN_LIP;
+    // jaw and cheek volume soften the toy-like spherical head
+    ell3(Hd, 0, 0.015, 0.065, 0.145, 0.105, 0.15, skin, MAT.SKIN);
+    for (const sx of [-1, 1]) {
+      ell3(Hd, sx * 0.105, 0.095, 0.075, 0.062, 0.075, 0.105, skin, MAT.SKIN);
+      ell3(Hd, sx * 0.108, 0.125, 0.0, 0.031, 0.065, 0.045, skin, MAT.SKIN);
+      // eye socket, eyeball, iris and pupil
+      ell3(Hd, sx * 0.078, 0.166, 0.153, 0.057, 0.034, 0.018, hex('#8e6655'), MAT.SKIN);
+      ell3(Hd, sx * 0.078, 0.166, 0.166, 0.043, 0.022, 0.012, eyeWhite, MAT.PLAIN);
+      ell3(Hd, sx * 0.078, 0.166, 0.177, 0.014, 0.017, 0.008, iris, MAT.PLAIN);
+      ell3(Hd, sx * 0.078, 0.166, 0.183, 0.0065, 0.010, 0.004, DARK, MAT.PLAIN);
+      ell3(Hd, sx * 0.081, 0.172, 0.187, 0.004, 0.004, 0.003, eyeWhite, MAT.PLAIN);
+      // eyelids and brows create a readable expression even at a distance
+      ell3(Hd, sx * 0.078, 0.192, 0.158, 0.052, 0.012, 0.014, skin, MAT.SKIN);
+      ell3(Hd, sx * 0.078, 0.211, 0.145, 0.055, 0.012, 0.014, hairc, MAT.CLOTH);
+      // ears with a small inner fold
+      ell3(Hd, sx * 0.207, 0.112, 0.005, 0.035, 0.065, 0.045, skin, MAT.SKIN);
+      ell3(Hd, sx * 0.225, 0.112, 0.025, 0.012, 0.032, 0.018, HUMAN_EAR_INNER, MAT.SKIN);
+    }
+    // nose bridge, tip and nostrils; mouth has upper/lower lip volume
+    ell3(Hd, 0, 0.125, 0.157, 0.026, 0.064, 0.032, skin, MAT.SKIN);
+    ell3(Hd, 0, 0.092, 0.177, 0.034, 0.022, 0.027, skin, MAT.SKIN);
+    for (const sx of [-1, 1]) ell3(Hd, sx * 0.018, 0.083, 0.189, 0.009, 0.006, 0.006, HUMAN_NOSE_SHADE, MAT.PLAIN);
+    ell3(Hd, 0, 0.047, 0.16, 0.044, 0.012, 0.018, lip, MAT.SKIN);
+    ell3(Hd, 0, 0.031, 0.158, 0.038, 0.012, 0.015, HUMAN_LIP_LOW, MAT.SKIN);
+    // subtle philtrum and chin highlight
+    ell3(Hd, 0, 0.066, 0.155, 0.008, 0.018, 0.008, hex('#9a6b59'), MAT.SKIN);
+    ell3(Hd, 0, -0.015, 0.12, 0.065, 0.025, 0.025, HUMAN_CHIN, MAT.SKIN);
+  }
+  const hs = A.hair;
+  if (A.hat !== 'police' && A.hat !== 'beanie' && A.hat !== 'mask') {
+    if (hs === 'short' || hs === 'long' || hs === 'ponytail') { ell3(Hd, 0, 0.2, -0.015, 0.232, 0.17, 0.25, hairc, MAT.CLOTH); }
+    if (hs === 'long') { bx(Hd, 0, 0.04, -0.11, 0.24, 0.36, 0.06, hairc, MAT.CLOTH); bx(Hd, 0.11, 0.1, -0.03, 0.025, 0.26, 0.14, hairc, MAT.CLOTH); bx(Hd, -0.11, 0.1, -0.03, 0.025, 0.26, 0.14, hairc, MAT.CLOTH); }
+    if (hs === 'ponytail') bx(Hd, 0, 0.1, -0.16, 0.07, 0.24, 0.07, hairc, MAT.CLOTH);
+    if (hs === 'buzz') ell3(Hd, 0, 0.2, -0.01, 0.222, 0.15, 0.245, hairc, MAT.CLOTH);
+    if (hs === 'mohawk') bx(Hd, 0, 0.28, -0.02, 0.05, 0.11, 0.24, hairc, MAT.CLOTH);
+    if (hs === 'afro') { M4.translate(_T, Hd, 0, 0.2, -0.02); M4.scale(_T, _T, 0.36, 0.3, 0.36); Batches.sph.pushC(_T, hairc, MAT.CLOTH); }
+  }
+  // Headwear, masks and eyewear are drawn in Hd-local coordinates so they follow head turns and never float independently.
+  const hatc = CLOTH[A.hatCol];
+  if (A.hat === 'cap') { bx(Hd, 0, 0.335, -0.005, 0.24, 0.105, 0.26, hatc, MAT.CLOTH); bx(Hd, 0, 0.292, 0.155, 0.235, 0.025, 0.15, hatc, MAT.CLOTH); }
+  if (A.hat === 'beanie') bx(Hd, 0, 0.325, -0.005, 0.235, 0.14, 0.255, hatc, MAT.CLOTH);
+  if (A.hat === 'fedora') { bx(Hd, 0, 0.325, 0, 0.36, 0.025, 0.36, hatc, MAT.CLOTH); bx(Hd, 0, 0.385, -0.005, 0.22, 0.105, 0.22, hatc, MAT.CLOTH); }
+  if (A.hat === 'police') { bx(Hd, 0, 0.345, -0.005, 0.25, 0.09, 0.27, hatc, MAT.CLOTH); bx(Hd, 0, 0.302, 0.145, 0.22, 0.018, 0.105, DARK, MAT.PLAIN); bx(Hd, 0, 0.345, 0.132, 0.05, 0.04, 0.01, hex('#e8c040'), MAT.METAL); }
+  if (A.hat === 'bandana') { bx(Hd, 0, 0.285, -0.005, 0.232, 0.07, 0.252, hatc, MAT.CLOTH); if (lod < 1) bx(Hd, 0, 0.24, -0.14, 0.06, 0.08, 0.05, hatc, MAT.CLOTH); }
+  if (A.hat === 'mask') { bx(Hd, 0, 0.105, 0.145, 0.228, 0.17, 0.035, hex('#18181a'), MAT.CLOTH); if (lod < 1) { bx(Hd, 0, 0.145, 0.168, 0.15, 0.045, 0.008, skin, MAT.SKIN); bx(Hd, 0.05, 0.145, 0.174, 0.035, 0.028, 0.008, DARK, MAT.PLAIN); bx(Hd, -0.05, 0.145, 0.174, 0.035, 0.028, 0.008, DARK, MAT.PLAIN); } }
+  if (A.glasses === 'sun' && lod < 2) { bx(Hd, 0, 0.158, 0.195, 0.205, 0.052, 0.018, DARK, MAT.GLASS); bx(Hd, 0, 0.158, 0.205, 0.185, 0.025, 0.012, hex('#252a32'), MAT.GLASS); }
+  if (A.glasses === 'visor' && lod < 2) bx(Hd, 0, 0.16, 0.198, 0.225, 0.064, 0.022, hex('#3a2a10'), MAT.GLASS);
+  // arms
+  const sleeveLong = A.top === 'shirt' || A.top === 'jacket' || A.top === 'hoodie' || A.top === 'suit';
+  const tank = A.top === 'tank';
+  for (const side of [1, -1]) {
+    const S = _M[6]; M4.translate(S, Tm, side * (tw / 2 + 0.055 + big / 2), 0.52, 0);
+    M4.rotX(S, S, side > 0 ? P.sL : P.sR); M4.rotZ(S, S, side * (side > 0 ? P.szL : P.szR));
+    ell3(S, 0, -0.02, 0, 0.13, 0.12, 0.13, tank ? skin : top, tank ? MAT.SKIN : MAT.CLOTH); cyl3(S, 0, -0.14, 0, 0.105, 0.29, 0.11, tank ? skin : top, tank ? MAT.SKIN : MAT.CLOTH);
+    const E = _M[7]; M4.translate(E, S, 0, -0.28, 0); M4.rotX(E, E, side > 0 ? P.eL : P.eR);
+    cyl3(E, 0, -0.13, 0, 0.095, 0.27, 0.1, sleeveLong ? top : skin, sleeveLong ? MAT.CLOTH : MAT.SKIN); if (lod < 2) ell3(E, 0, 0, 0, 0.1, 0.08, 0.1, sleeveLong ? top : skin, sleeveLong ? MAT.CLOTH : MAT.SKIN);
+    ell3(E, 0, -0.3, 0, 0.085, 0.11, 0.095, skin, MAT.SKIN);
+    if (lod < 1) {
+      // palm and separated fingers, visible when hands are near the camera
+      ell3(E, 0, -0.36, 0.015, 0.072, 0.052, 0.04, skin, MAT.SKIN);
+      for (let fi = 0; fi < 4; fi++) {
+        const fx = (fi - 1.5) * 0.031;
+        cyl3(E, fx, -0.414, 0.022, 0.012, 0.052, 0.012, skin, MAT.SKIN);
+      }
+      ell3(E, side * 0.065, -0.365, 0.035, 0.018, 0.043, 0.018, skin, MAT.SKIN);
+    }
+    if (side < 0 && ch.weapon && lod < 2) {
+      if (ch.weapon === 'pistol') { bx(E, 0, -0.36, 0.06, 0.045, 0.22, 0.05, GUNC, MAT.METAL); bx(E, 0, -0.31, 0.0, 0.04, 0.06, 0.1, GUNC, MAT.METAL); }
+      else if (ch.weapon === 'smg') { bx(E, 0, -0.42, 0.06, 0.06, 0.4, 0.07, GUNC, MAT.METAL); bx(E, 0, -0.32, -0.02, 0.05, 0.08, 0.16, GUNC, MAT.METAL); }
+      else if (ch.weapon === 'shotgun') { bx(E, 0, -0.5, 0.06, 0.07, 0.75, 0.07, GUNC, MAT.METAL); bx(E, 0, -0.18, 0.06, 0.07, 0.25, 0.1, hex('#5a3a22'), MAT.WOOD); }
+      else if (ch.weapon === 'phone') bx(E, 0, -0.33, 0.04, 0.03, 0.14, 0.07, PHONE, MAT.GLASS);
+    }
+  }
+}
+
+// procedural poses
+function poseFor(ch, dt) {
+  const st = ch.anim, p = ch.pose; const t = 1 - Math.exp(-dt * 14);
+  const target = _poseTmp; Object.assign(target, POSE_BASE);
+  const ph = ch.phase;
+  if (st === 'walk' || st === 'run' || st === 'sprint' || st === 'crouchwalk' || st === 'swim') {
+    const amp = st === 'walk' ? 0.42 : st === 'run' ? 0.7 : st === 'sprint' ? 0.95 : 0.35;
+    const sn = Math.sin(ph), cs = Math.cos(ph);
+    target.tL = -sn * amp; target.tR = sn * amp;
+    target.kL = amp * 1.3 * Math.max(0, cs) + 0.05; target.kR = amp * 1.3 * Math.max(0, -cs) + 0.05;
+    target.sL = sn * amp * 0.85; target.sR = -sn * amp * 0.85;
+    target.eL = st === 'walk' ? -0.25 : -1.25; target.eR = target.eL;
+    target.hip = 0.95 - Math.abs(cs) * 0.035 * amp - (st === 'sprint' ? 0.04 : 0);
+    target.lean = st === 'walk' ? 0.04 : st === 'run' ? 0.14 : 0.24;
+    if (st === 'crouchwalk') { target.hip = 0.66; target.tL -= 0.8; target.tR -= 0.8; target.kL += 1.2; target.kR += 1.2; target.lean = 0.42; }
+  } else if (st === 'crouch') { target.hip = 0.6; target.tL = target.tR = -1.15; target.kL = target.kR = 1.75; target.lean = 0.45; target.eL = target.eR = -0.9; target.sL = target.sR = -0.3; }
